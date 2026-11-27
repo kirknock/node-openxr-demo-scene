@@ -1,0 +1,84 @@
+{
+  "name": "@kirknock/node-openxr-demo-scene",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Babylon.js WebXR demo scene on OpenXR from Node.js (Linux, no browser): run it on Monado or WiVRn and stream to a VR headset.",
+  "license": "MIT",
+  "author": "kirknock",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirknock/node-openxr-demo-scene.git"
+  },
+  "homepage": "https://github.com/kirknock/node-openxr-demo-scene#readme",
+  "bugs": {
+    "url": "https://github.com/kirknock/node-openxr-demo-scene/issues"
+  },
+  "keywords": [
+    "openxr",
+    "webxr",
+    "xr",
+    "vr",
+    "babylonjs",
+    "monado",
+    "wivrn",
+    "node"
+  ],
+  "bin": {
+    "node-openxr-demo-scene": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "mirror",
+    "screenshot.png"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "dev": "tsx src/cli.ts",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && node scripts/stamp-build.mjs && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "start": "node dist/cli.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node node_modules/@kirknock/node-openxr-core/scripts/run-tests.mjs all",
+    "test:pure": "node node_modules/@kirknock/node-openxr-core/scripts/run-tests.mjs pure",
+    "test:gl": "node node_modules/@kirknock/node-openxr-core/scripts/run-tests.mjs gl",
+    "smoke:welcome-scene": "tsx tests/welcome-scene-gl-smoke.ts",
+    "probe": "node node_modules/@kirknock/node-openxr-core/dist/tools/probe.js",
+    "probe:env": "node node_modules/@kirknock/node-openxr-webgl/dist/tools/probe-env.js",
+    "pattern": "node node_modules/@kirknock/node-openxr-webgl/dist/tools/pattern.js",
+    "package": "scripts/package.sh",
+    "deploy": "scripts/deploy.sh",
+    "deploy:local": "scripts/deploy-local.sh",
+    "mirror:prefetch": "node node_modules/@kirknock/node-openxr-core/dist/tools/mirror-prefetch.js",
+    "probe:input": "node node_modules/@kirknock/node-openxr-webgl/dist/tools/probe-input.js",
+    "probe:bindings": "node node_modules/@kirknock/node-openxr-core/dist/tools/probe-bindings.js"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.33.2",
+    "@babylonjs/loaders": "9.33.2",
+    "@kirknock/node-openxr-babylonjs": "0.3.1",
+    "@kirknock/node-openxr-core": "0.3.1",
+    "@kirknock/node-openxr-dawn": "0.3.2",
+    "@kirknock/node-openxr-webgl": "0.3.1",
+    "@kirknock/node-openxr-webgpu": "0.3.1",
+    "@napi-rs/canvas": "1.0.11",
+    "iwer": "2.7.0",
+    "koffi": "2.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/webxr": "^0.5.14",
+    "tsx": "^4.20.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "allowScripts": {
+    "koffi@2.16.3": true,
+    "esbuild@0.28.2": true
+  }
+}

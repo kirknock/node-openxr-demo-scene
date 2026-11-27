@@ -1,0 +1,5 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Welcome scene GL smoke" type="NodeJSConfigurationType" node-parameters="--import tsx" path-to-js-file="tests/welcome-scene-gl-smoke.ts" working-dir="$PROJECT_DIR$">
+    <method v="2" />
+  </configuration>
+</component>

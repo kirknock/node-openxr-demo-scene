@@ -1,0 +1,6 @@
+# Remote content the app (or Babylon on its behalf) fetches, mirrored for
+# offline use — see @kirknock/node-openxr-core's platform/mirror.ts. One URL per line; filled by
+# `npm run mirror:prefetch` (run by scripts/package.sh) and by online runs.
+
+# WebXRNearInteraction touch material (NodeMaterial snippet 8RUNKL#3)
+https://snippet.babylonjs.com/8RUNKL/3

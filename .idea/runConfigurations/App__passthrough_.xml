@@ -1,0 +1,6 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="App (passthrough)" type="NodeJSConfigurationType" node-parameters="--import tsx" path-to-js-file="$PROJECT_DIR$/src/cli.ts" application-parameters="--passthrough" working-dir="$PROJECT_DIR$">
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>
