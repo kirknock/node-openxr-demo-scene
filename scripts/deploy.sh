@@ -11,7 +11,7 @@
 #   --zip        copy the zip instead and unpack it there (needs `unzip`)
 #   --no-build   deploy the existing out/ package as is
 #   --run ...    then run ./run.sh with the remaining args over ssh, e.g.
-#                --run --runtime wivrn   or   --run check
+#                --run --config <file>   or   --run check
 #                (output also saved to target-logs/<rev>-<timestamp>.log)
 set -euo pipefail
 cd "$(dirname "$0")/.."

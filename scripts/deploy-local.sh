@@ -13,7 +13,8 @@
 #   --no-build       deploy the existing out/ package as is
 #   --start-monado   start monado-service for the run (and stop it after) if
 #                    none is running
-#   run.sh args      e.g. --config <file>   or   check   (default runtime: monado)
+#   run.sh args      e.g. --config <file>   or   check
+#   The runtime is Monado unless XR_RUNTIME_JSON is set.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,13 +28,17 @@ while [[ $# -gt 0 ]]; do
     --dir) dir="$2"; shift ;;
     --no-build) build=0 ;;
     --start-monado) start_monado=1 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) run_args+=("$1") ;;
   esac
   shift
 done
 # run.sh's own default is the system's active runtime: locally, ask for Monado.
-[[ " ${run_args[*]:-} " == *" --runtime "* ]] || run_args+=(--runtime monado)
+if [[ -z "${XR_RUNTIME_JSON:-}" ]]; then
+  for manifest in /usr/share/openxr/1/openxr_monado.json /usr/local/share/openxr/1/openxr_monado.json "$HOME/.local/share/openxr/1/openxr_monado.json"; do
+    if [[ -e "$manifest" ]]; then export XR_RUNTIME_JSON="$manifest"; break; fi
+  done
+fi
 
 if (( build )); then scripts/package.sh --no-zip; fi
 [[ -f "out/$name/dist/build.json" ]] || { echo "deploy-local: no package in out/ (run without --no-build)" >&2; exit 1; }

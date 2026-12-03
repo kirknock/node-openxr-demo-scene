@@ -3,7 +3,7 @@
  * The package's command (bin: node-openxr-demo-scene): picks the OpenXR
  * runtime, then runs the app (main.ts) from the package folder.
  *
- * Usage: node-openxr-demo-scene [--config <file>] [--runtime wivrn|monado|<manifest.json>]
+ * Usage: node-openxr-demo-scene [--config <file>]
  *
  * The frame count, the renderer and passthrough are set in the config file
  * ("frames", "env.renderer", "env.passthrough"), not by options.
@@ -14,7 +14,7 @@
  * as an absolute --config and reads it again.
  *
  * OpenXR runtime, first match wins (the same rules as scripts/target/run.sh):
- *   --runtime wivrn|monado|<file>  ->  XR_RUNTIME_JSON (already set)  ->
+ *   XR_RUNTIME_JSON (already set)  ->
  *   the system's active runtime (~/.config/openxr/1, /etc/xdg/openxr/1)  ->
  *   Monado's manifest. Symlinks are resolved (manifests use library paths
  *   relative to their real location) and a manifest whose runtime library
@@ -41,13 +41,13 @@ Runs the Babylon.js WebXR demo scene on an OpenXR runtime (Linux, Node.js 24+).
 Options:
   --config <file>                settings file (default: ${CONFIG_ENV},
                                  then ${defaultConfigPath(process.env)})
-  --runtime wivrn|monado|<file>  OpenXR runtime manifest (default: XR_RUNTIME_JSON,
-                                 then the system's active runtime, then Monado)
   --version                      print the version
   --help                         print this help
 
 The frame count, the renderer and passthrough are set in the config file:
 "frames" (0 = until Ctrl+C), "env.renderer" (webgl2 | webgpu), "env.passthrough".
+The OpenXR runtime is the manifest in XR_RUNTIME_JSON, else the system's active
+runtime, else Monado.
 `;
 
 /** The resolved manifest path if the file exists and so does its runtime library. */
@@ -75,9 +75,10 @@ function firstUsable(candidates: readonly string[]): string | undefined {
   return undefined;
 }
 
-function namedRuntime(name: "wivrn" | "monado"): string | undefined {
+/** Monado's manifest from the usual install places. */
+function monadoRuntime(): string | undefined {
   const shareDirs = ["/usr/share/openxr/1", "/usr/local/share/openxr/1", join(homedir(), ".local/share/openxr/1")];
-  return firstUsable(shareDirs.map((dir) => join(dir, `openxr_${name}.json`)));
+  return firstUsable(shareDirs.map((dir) => join(dir, "openxr_monado.json")));
 }
 
 function fail(message: string): never {
@@ -86,13 +87,7 @@ function fail(message: string): never {
 }
 
 /** Picks the runtime manifest; returns it and where it came from. */
-function chooseRuntime(runtimeArg: string | undefined): { manifest: string; source: string } {
-  if (runtimeArg !== undefined) {
-    // A relative manifest path is the user's, relative to where they ran the command.
-    const manifest = runtimeArg === "wivrn" || runtimeArg === "monado" ? namedRuntime(runtimeArg) : usableManifest(resolve(runtimeArg));
-    if (manifest === undefined) fail(`runtime '${runtimeArg}' not found or its library is missing`);
-    return { manifest, source: `--runtime ${runtimeArg}` };
-  }
+function chooseRuntime(): { manifest: string; source: string } {
   const fromEnv = process.env.XR_RUNTIME_JSON;
   if (fromEnv !== undefined && fromEnv !== "") {
     const manifest = usableManifest(resolve(fromEnv));
@@ -102,9 +97,9 @@ function chooseRuntime(runtimeArg: string | undefined): { manifest: string; sour
   const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   const active = firstUsable([join(configHome, "openxr/1/active_runtime.json"), "/etc/xdg/openxr/1/active_runtime.json"]);
   if (active !== undefined) return { manifest: active, source: "system active runtime" };
-  const monado = namedRuntime("monado");
+  const monado = monadoRuntime();
   if (monado !== undefined) return { manifest: monado, source: "Monado fallback" };
-  fail("no usable OpenXR runtime manifest found (try --runtime <file.json>)");
+  fail("no usable OpenXR runtime manifest found (set XR_RUNTIME_JSON to one)");
 }
 
 function main(): Promise<unknown> {
@@ -128,20 +123,17 @@ function main(): Promise<unknown> {
     fail(`config: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // --runtime and --config are the command's own; the rest goes on to main.ts,
-  // with the config file as an absolute --config (it exists now, created if it was missing).
-  let runtimeArg: string | undefined;
+  // --config is the command's own; the rest goes on to main.ts, with the config
+  // file as an absolute --config (it exists now, created if it was missing).
   if (loaded.created) console.log(`[cli] config: created ${loaded.file} with the defaults`);
   const appArgs: string[] = ["--config", loaded.file];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
-    if (arg === "--runtime") runtimeArg = args[++i] ?? fail("--runtime needs a value");
-    else if (arg.startsWith("--runtime=")) runtimeArg = arg.slice("--runtime=".length);
-    else if (arg === "--config") i++;
+    if (arg === "--config") i++;
     else if (!arg.startsWith("--config=")) appArgs.push(arg);
   }
 
-  const { manifest, source } = chooseRuntime(runtimeArg);
+  const { manifest, source } = chooseRuntime();
   process.env.XR_RUNTIME_JSON = manifest;
   console.log(`[cli] runtime: ${manifest} (${source}), profile: ${loaded.config.env.profile} (config)`);
 

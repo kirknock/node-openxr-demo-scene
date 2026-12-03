@@ -4,7 +4,7 @@
  *   { "name": "node-openxr-demo-scene", "frames": 0, "env": { "renderer": "webgl2", ... } }
  *
  * Which file, first match wins:
- *   --config <file>  ->  NODE_OPENXR_DEMO_SCENE_CONFIG  ->
+ *   --config <file>  ->  NODE_OPENXR_APP_CONFIG  ->
  *   $XDG_CONFIG_HOME/node-openxr-demo-scene/config.json (~/.config/... by default).
  * A missing file at the default place is created with the defaults on start
  * (so there is a file to edit); a missing file that was named (flag or
@@ -30,7 +30,7 @@ import { XrEnvConfig } from "@kirknock/node-openxr-core/config/xr-env-config.js"
 type ScalarFields = Omit<ConfigJson, "env">;
 
 /** The environment variable naming the config file. */
-export const CONFIG_ENV = "NODE_OPENXR_DEMO_SCENE_CONFIG";
+export const CONFIG_ENV = "NODE_OPENXR_APP_CONFIG";
 
 const DEFAULTS: Readonly<ScalarFields> = { name: "node-openxr-demo-scene", frames: 0 };
 

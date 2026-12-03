@@ -31,7 +31,7 @@ Needs Linux, Node.js 24+ and an OpenXR runtime ([Monado](https://monado.freedesk
 
 ```bash
 npx @kirknock/node-openxr-demo-scene                     # the system's active OpenXR runtime
-npx @kirknock/node-openxr-demo-scene --runtime wivrn     # or monado, or a path to a runtime manifest .json
+XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_wivrn.json npx @kirknock/node-openxr-demo-scene   # a given runtime
 
 npm install -g @kirknock/node-openxr-demo-scene          # or install the command
 node-openxr-demo-scene --config webgpu-1800.json         # e.g. { "frames": 1800, "env": { "renderer": "webgpu" } }
@@ -39,18 +39,19 @@ node-openxr-demo-scene --config webgpu-1800.json         # e.g. { "frames": 1800
 
 | Option | |
 |---|---|
-| `--config <file>` | settings file (see [Configuration](#configuration)). Default: `NODE_OPENXR_DEMO_SCENE_CONFIG`, then `~/.config/node-openxr-demo-scene/config.json`, created with the defaults if missing |
-| `--runtime wivrn\|monado\|<file>` | OpenXR runtime manifest. Default: `XR_RUNTIME_JSON`, then the system's active runtime (`~/.config/openxr/1`, `/etc/xdg/openxr/1`), then Monado |
+| `--config <file>` | settings file (see [Configuration](#configuration)). Default: `NODE_OPENXR_APP_CONFIG`, then `~/.config/node-openxr-demo-scene/config.json`, created with the defaults if missing |
 | `--version`, `--help` | |
 
-The frame count, the renderer and passthrough are set in the config file (`frames`, `env.renderer`, `env.passthrough`); the old `--frames`, `--renderer` and `--passthrough` options stop the app with a message naming the field.
+The frame count, the renderer and passthrough are set in the config file (`frames`, `env.renderer`, `env.passthrough`).
+
+The OpenXR runtime, first match wins: the manifest in `XR_RUNTIME_JSON`, then the system's active runtime (`~/.config/openxr/1`, `/etc/xdg/openxr/1`), then Monado's manifest.
 
 ## Configuration
 
 The settings live in a JSON file. Which one, first match wins:
 
 1. `--config <file>` (a relative path is relative to where you run the command)
-2. the `NODE_OPENXR_DEMO_SCENE_CONFIG` environment variable
+2. the `NODE_OPENXR_APP_CONFIG` environment variable
 3. `$XDG_CONFIG_HOME/node-openxr-demo-scene/config.json`, which is `~/.config/node-openxr-demo-scene/config.json` when `XDG_CONFIG_HOME` is not set
 
 **Created on start.** When the app starts and the default file (3) does not exist, it writes that file with the defaults below, creating the folder too, and says so in the log. Both ways of starting do this: the `node-openxr-demo-scene` command and `dist/main.js` run directly (as `run.sh` does on the target). `--help` and `--version` don't. An existing file is only read, never rewritten. A file named with `--config` or the variable must exist: a missing one is an error and is not created, so a typo doesn't leave a stray file. If the default file can't be written (the folder isn't writable), the app stops with `cannot create the default config file <file>`.
@@ -84,23 +85,23 @@ The default file:
 
 A field left out of the file keeps its default, so `{ "env": { "renderer": "webgpu" } }` is a complete file. A field of the wrong type, a name that isn't one of the choices or a number out of range stops the app with an error naming the file and the field.
 
-| Field | | Was |
-|---|---|---|
-| `name` | the demo scene's name (logged on start) | |
-| `frames` | stop after this many frames; `0` runs until Ctrl+C. A whole number, 0 or more | `--frames` |
-| `env.profile` | `dev`, `perf` or `auto` (decided once the GPU is known: software GL is `dev`) | `XR_PROFILE` |
-| `env.renderScale` | swapchain scale, above 0 and at most 1 | `XR_RENDER_SCALE` |
-| `env.timing` | per-stage frame timing; left out (the default), it's on under `perf` | `XR_TIMING` |
-| `env.passthrough` | ask for see-through (AR) presentation when the device offers it | `XR_PASSTHROUGH`, `--passthrough` |
-| `env.renderer` | `webgl2` or `webgpu` (`webgpu` uses the Dawn build in `@kirknock/node-openxr-dawn`) | `XR_RENDERER`, `--renderer` |
-| `env.webgpuValidate` | WebGPU runs: Vulkan validation layers, if installed | `XR_WEBGPU_VALIDATE` |
-| `env.premultipliedAlpha` | `false` = straight layer alpha | `XR_PT_PREMULT=0` |
-| `env.eyeHeight` | metres, above 0; the floor offset when the runtime has no floor-level space | `XR_EYE_HEIGHT` |
-| `env.net` | `auto`, `offline` or `online`: remote fetches vs the `mirror/` copies | `XR_NET` |
-| `env.synthInput` | fixed controller poses and demo input (dev VM only) | `XR_SYNTH_INPUT` |
-| `env.debug.input` / `scene` / `pixel` / `gl` / `glTraceAll` | debug logging (`scene`, `pixel` and `gl` cost fps) | `XR_INPUT_DEBUG`, `XR_SCENE_DEBUG`, `XR_PIXEL_DEBUG`, `XR_GL_DEBUG`, `XR_GL_TRACE=all` |
+| Field | |
+|---|---|
+| `name` | the demo scene's name (logged on start) |
+| `frames` | stop after this many frames; `0` runs until Ctrl+C. A whole number, 0 or more |
+| `env.profile` | `dev`, `perf` or `auto` (decided once the GPU is known: software GL is `dev`) |
+| `env.renderScale` | swapchain scale, above 0 and at most 1 |
+| `env.timing` | per-stage frame timing; left out (the default), it's on under `perf` |
+| `env.passthrough` | ask for see-through (AR) presentation when the device offers it |
+| `env.renderer` | `webgl2` or `webgpu` (`webgpu` uses the Dawn build in `@kirknock/node-openxr-dawn`) |
+| `env.webgpuValidate` | WebGPU runs: Vulkan validation layers, if installed |
+| `env.premultipliedAlpha` | `false` = straight layer alpha |
+| `env.eyeHeight` | metres, above 0; the floor offset when the runtime has no floor-level space |
+| `env.net` | `auto`, `offline` or `online`: remote fetches vs the `mirror/` copies |
+| `env.synthInput` | fixed controller poses and demo input (dev VM only) |
+| `env.debug.input` / `scene` / `pixel` / `gl` / `glTraceAll` | debug logging (`scene`, `pixel` and `gl` cost fps) |
 
-`env` is `@kirknock/node-openxr-core`'s `XrEnv` (read and written by its `config/xr-env-config.ts`). These settings come only from the file: the `XR_*` variables and options in the last column no longer change them. `XR_RUNTIME_JSON` still picks the runtime.
+`env` is `@kirknock/node-openxr-core`'s `XrEnv` (read and written by its `config/xr-env-config.ts`).
 
 ## Debug
 
@@ -133,7 +134,7 @@ npm run typecheck
 
 | Path | Holds |
 |---|---|
-| `src/cli.ts` | the package's command `node-openxr-demo-scene`: picks the OpenXR runtime (`--runtime`), switches to the package folder, then runs `main.ts` |
+| `src/cli.ts` | the package's command `node-openxr-demo-scene`: picks the OpenXR runtime (`XR_RUNTIME_JSON`, the active runtime, Monado), switches to the package folder, then runs `main.ts` |
 | `configs/` | small example config files (`webgpu.json`, `passthrough.json`) for the WebStorm run configurations and `scripts/run.sh --config` |
 | `src/config/` | the config file (see [Configuration](#configuration)): `config.ts` finds, reads, creates and saves it; `config-json.ts` is its JSON shape |
 | `src/main.ts` | entry: starts the platform (`@kirknock/node-openxr-webgl`, or `@kirknock/node-openxr-webgpu` when `env.renderer` is `webgpu`), then loads the app and runs the frame loop |
@@ -150,12 +151,31 @@ npm run typecheck
 
 ```bash
 npm run build && scripts/run.sh                 # until Ctrl+C
-npm run build && npm start -- --runtime wivrn # the package's command, from the checkout
+npm run build && XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_wivrn.json npm start   # the package's command, from the checkout
 scripts/run.sh --config configs/webgpu.json    # WebGPU (configs/ holds small example files)
 XR_RUNTIME_JSON=/path/to/wivrn.json scripts/run.sh
 ```
 
 Diagnostics from the packages: `npm run probe`, `npm run probe:env`, `npm run probe:input`, `npm run probe:bindings`, `npm run pattern`.
+
+### Finding Monado's manifest for `XR_RUNTIME_JSON`
+
+`XR_RUNTIME_JSON` takes the path of a runtime's manifest, a small JSON file whose `runtime.library_path` points at the runtime library. Monado's is `openxr_monado.json`:
+
+- **Monado from the distribution's packages** (Debian/Ubuntu: `libopenxr1-monado`): `/usr/share/openxr/1/openxr_monado.json`.
+- **Monado installed from source** (`cmake --install`): `/usr/local/share/openxr/1/openxr_monado.json`, or `~/.local/share/openxr/1/` for an install into your home folder.
+- **Monado built from source but not installed:** the build folder holds `openxr_monado-dev.json`, pointing at the library in that build.
+
+To look it up:
+
+```bash
+dpkg -L libopenxr1-monado | grep '\.json$'                         # which manifest the package installed
+ls /usr/share/openxr/1 /usr/local/share/openxr/1 ~/.local/share/openxr/1 2>/dev/null
+find / -name 'openxr_monado*.json' 2>/dev/null                      # anywhere, including build folders
+readlink -f ~/.config/openxr/1/active_runtime.json /etc/xdg/openxr/1/active_runtime.json   # the system's active runtime, if it is Monado
+```
+
+Then run with it, e.g. `XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_monado.json scripts/run.sh`. If the `node-openxr-demo-scene` command or the target's `run.sh` reports it as not usable, the file is there but its `library_path` doesn't lead to an existing library (a relative path counts from the manifest's own folder).
 
 ### WebStorm
 
@@ -163,7 +183,7 @@ Diagnostics from the packages: `npm run probe`, `npm run probe:env`, `npm run pr
 
 | Configuration | What it runs |
 |---|---|
-| App (WebGL2) / App (WebGPU) / App (passthrough) | `src/cli.ts` with the default config file / `--config configs/webgpu.json` / `--config configs/passthrough.json`; the runtime is chosen as by the command (add `--runtime wivrn` to the parameters, or set `XR_RUNTIME_JSON`) |
+| App (WebGL2) / App (WebGPU) / App (passthrough) | `src/cli.ts` with the default config file / `--config configs/webgpu.json` / `--config configs/passthrough.json`; the runtime is chosen as by the command (set `XR_RUNTIME_JSON` in the configuration's environment for another) |
 | Welcome scene GL smoke | `tests/welcome-scene-gl-smoke.ts` |
 | npm build / npm typecheck / npm test | the npm scripts |
 
@@ -176,7 +196,7 @@ These scripts are the same as demo-app's; they install the dependencies from npm
 ```bash
 scripts/package.sh [--no-zip]                  # out/node-openxr-demo-scene/ + out/node-openxr-demo-scene-<rev>.zip
 scripts/deploy.sh user@host --run check        # rsync to ~/node-openxr-demo-scene on the target, then run ./run.sh check there
-scripts/deploy.sh --zip user@host [dir] --run --runtime wivrn
+scripts/deploy.sh --zip user@host [dir] --run
 scripts/deploy-local.sh [--start-monado] ...   # same package into /cache/tmp/node-openxr-local/node-openxr-demo-scene, run against local Monado
 ```
 
@@ -185,7 +205,7 @@ scripts/deploy-local.sh [--start-monado] ...   # same package into /cache/tmp/no
   - It installs the production dependencies from the lockfile into the package, and checks that each shared library has a single copy.
   - It trims koffi to this platform.
 - **`deploy.sh`:** keeps the target's `logs/` and saves the output of `--run` in `target-logs/`.
-- **On the target:** `./run.sh [--runtime wivrn|monado|<manifest.json>] [--config <file>]`, or `./run.sh check` (probes, test pattern). Every run is logged to `logs/`.
+- **On the target:** `./run.sh [--config <file>]`, or `./run.sh check`; the runtime is `XR_RUNTIME_JSON` if set (`XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_wivrn.json ./run.sh`), else the active runtime, else Monado (probes, test pattern). Every run is logged to `logs/`.
 
 The package folder's name differs from demo-app's `node-openxr/`, so both can live side by side on the target.
 

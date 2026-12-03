@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # node-openxr-demo-scene — run on the target machine (shipped in the package as run.sh).
 #
-#   ./run.sh [--runtime wivrn|monado|<manifest.json>] [app args...]
-#   ./run.sh check [--runtime ...]        machine check: env probe, input probe, test pattern
+#   ./run.sh [app args...]
+#   ./run.sh check                        machine check: env probe, input probe, test pattern
 #
 # App args: --config <file>. The frame count, the renderer and passthrough are set
 # in the config file ("frames", "env.renderer", "env.passthrough"; a webgpu renderer
@@ -10,7 +10,7 @@
 # Every run is logged to logs/<timestamp>-<mode>.log next to this script.
 #
 # OpenXR runtime, first match wins:
-#   --runtime wivrn|monado|<file>  ->  XR_RUNTIME_JSON (already set)  ->
+#   XR_RUNTIME_JSON (already set, e.g. XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_wivrn.json ./run.sh)  ->
 #   the system's active runtime (~/.config/openxr/1, /etc/xdg/openxr/1)  ->
 #   Monado's manifest. Symlinks are resolved (manifests use library paths
 #   relative to their real location) and a manifest whose runtime library
@@ -27,15 +27,7 @@ if [[ "${1:-}" == "check" ]]; then
   shift
 fi
 
-runtime_arg=""
-args=()
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --runtime) runtime_arg="${2:-}"; shift 2 ;;
-    --runtime=*) runtime_arg="${1#--runtime=}"; shift ;;
-    *) args+=("$1"); shift ;;
-  esac
-done
+args=("$@")
 
 # --- Node.js ---------------------------------------------------------------
 if ! command -v node >/dev/null 2>&1; then
@@ -77,25 +69,15 @@ first_usable() {
 }
 
 share_dirs=(/usr/share/openxr/1 /usr/local/share/openxr/1 "${HOME}/.local/share/openxr/1")
-named_runtime() { # wivrn | monado
-  local name="$1" d candidates=()
-  for d in "${share_dirs[@]}"; do candidates+=("$d/openxr_${name}.json"); done
+monado_runtime() {
+  local d candidates=()
+  for d in "${share_dirs[@]}"; do candidates+=("$d/openxr_monado.json"); done
   first_usable "${candidates[@]}"
 }
 
 runtime_source=""
 manifest=""
-if [[ -n "$runtime_arg" ]]; then
-  case "$runtime_arg" in
-    wivrn|monado) manifest="$(named_runtime "$runtime_arg")" ;;
-    *) manifest="$(usable_manifest "$runtime_arg")" ;;
-  esac
-  if [[ -z "$manifest" ]]; then
-    echo "run.sh: runtime '$runtime_arg' not found or its library is missing" >&2
-    exit 1
-  fi
-  runtime_source="--runtime $runtime_arg"
-elif [[ -n "${XR_RUNTIME_JSON:-}" ]]; then
+if [[ -n "${XR_RUNTIME_JSON:-}" ]]; then
   manifest="$(usable_manifest "$XR_RUNTIME_JSON")" || {
     echo "run.sh: XR_RUNTIME_JSON=$XR_RUNTIME_JSON is not usable (missing file or runtime library)" >&2
     exit 1
@@ -103,10 +85,10 @@ elif [[ -n "${XR_RUNTIME_JSON:-}" ]]; then
   runtime_source="XR_RUNTIME_JSON"
 elif manifest="$(first_usable "${XDG_CONFIG_HOME:-$HOME/.config}/openxr/1/active_runtime.json" /etc/xdg/openxr/1/active_runtime.json)"; then
   runtime_source="system active runtime"
-elif manifest="$(named_runtime monado)"; then
+elif manifest="$(monado_runtime)"; then
   runtime_source="Monado fallback"
 else
-  echo "run.sh: no usable OpenXR runtime manifest found (try --runtime <file.json>)" >&2
+  echo "run.sh: no usable OpenXR runtime manifest found (set XR_RUNTIME_JSON to one)" >&2
   exit 1
 fi
 export XR_RUNTIME_JSON="$manifest"

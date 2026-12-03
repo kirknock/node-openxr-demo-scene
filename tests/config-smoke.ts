@@ -9,7 +9,7 @@
  *   - the "env" section (XrEnv): saved and loaded back with every field, defaults are core's for an empty
  *     environment, "timing" is left out while undefined, a bad name, a number out of range or a wrong
  *     type (debug flags included) is an error
- *   - --config wins over NODE_OPENXR_DEMO_SCENE_CONFIG, which wins over the default path
+ *   - --config wins over NODE_OPENXR_APP_CONFIG, which wins over the default path
  *   - loadConfig: a missing default file is created with the defaults (and read, not rewritten, next time),
  *     a missing named file is an error and is not created,
  *     and nothing is kept between calls
@@ -97,7 +97,7 @@ try {
   throws(() => Config.fromJSON({ frames: -1 }, "f.json"), 'f.json: "frames" must be a whole number from 0, got -1', "negative frames");
   throws(() => Config.fromJSON({ frames: 1.5 }, "f.json"), '"frames" must be a whole number from 0', "fractional frames");
   throws(() => Config.fromJSON({ frames: "600" }, "f.json"), 'f.json: "frames" must be a number', "frames of the wrong type");
-  rejectMovedOptions(["--config", "x.json", "--runtime", "wivrn"]);
+  rejectMovedOptions(["--config", "x.json", "--other"]);
   throws(() => rejectMovedOptions(["--frames", "600"]), '--frames is gone: set "frames" in the config file instead', "--frames");
   throws(() => rejectMovedOptions(["--renderer=webgpu"]), '--renderer is gone: set "env.renderer"', "--renderer=");
   throws(() => rejectMovedOptions(["--passthrough"]), '--passthrough is gone: set "env.passthrough"', "--passthrough");
@@ -114,7 +114,7 @@ try {
   check(configPath([], env).source === "default" && !configPath([], env).required, "no flag, no variable: default");
   const withVariable = { ...env, [CONFIG_ENV]: join(dir, "env.json") };
   check(configPath([], withVariable).file === join(dir, "env.json") && configPath([], withVariable).required, "variable");
-  check(configPath(["--runtime", "wivrn", "--config", file], withVariable).file === file, "--config wins");
+  check(configPath(["--other", "--config", file], withVariable).file === file, "--config wins");
   check(configPath([`--config=${file}`], env).source === "--config", "--config=");
   throws(() => configPath(["--config"], env), "--config needs a file", "--config without a file");
 
