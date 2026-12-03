@@ -4,8 +4,9 @@
 #   ./run.sh [--runtime wivrn|monado|<manifest.json>] [app args...]
 #   ./run.sh check [--runtime ...]        machine check: env probe, input probe, test pattern
 #
-# App args: --frames N (0 = until stopped), --passthrough (device offers AR),
-# --renderer webgl2|webgpu (default webgl2; webgpu needs the Dawn package in node_modules).
+# App args: --config <file>. The frame count, the renderer and passthrough are set
+# in the config file ("frames", "env.renderer", "env.passthrough"; a webgpu renderer
+# needs the Dawn package in node_modules), by default ~/.config/node-openxr-demo-scene/config.json.
 # Every run is logged to logs/<timestamp>-<mode>.log next to this script.
 #
 # OpenXR runtime, first match wins:

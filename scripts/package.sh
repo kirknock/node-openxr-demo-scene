@@ -67,9 +67,9 @@ for shared in @babylonjs/core @babylonjs/loaders iwer koffi @napi-rs/canvas; do
   fi
 done
 
-# The patched Dawn for --renderer webgpu, built for this OS. Optional: WebGL runs never load it.
+# The patched Dawn for a webgpu renderer ("env.renderer" in the config), built for this OS. Optional: WebGL runs never load it.
 if [[ ! -f "$stage/node_modules/@kirknock/node-openxr-dawn/dawn.node" ]]; then
-  echo "[package] WARNING: no dawn.node — this package cannot run --renderer webgpu (@kirknock/node-openxr-dawn has no dawn.node for this platform)"
+  echo "[package] WARNING: no dawn.node — this package cannot run the webgpu renderer (@kirknock/node-openxr-dawn has no dawn.node for this platform)"
 fi
 
 # Trim: koffi ships prebuilds for ~15 platforms — keep this one; CLI shims

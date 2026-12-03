@@ -1,0 +1,5 @@
+{
+  "env": {
+    "renderer": "webgpu"
+  }
+}

@@ -45,6 +45,7 @@
     "test": "nodexr-test all",
     "test:pure": "nodexr-test pure",
     "test:gl": "nodexr-test gl",
+    "smoke:config": "tsx tests/config-smoke.ts",
     "smoke:welcome-scene": "tsx tests/welcome-scene-gl-smoke.ts",
     "probe": "node scripts/tool.mjs @kirknock/node-openxr-core/tools/probe.js",
     "probe:env": "node scripts/tool.mjs @kirknock/node-openxr-webgl/tools/probe-env.js",

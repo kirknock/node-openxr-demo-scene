@@ -3,25 +3,30 @@
  * navigator.xr, document/canvas/XMLHttpRequest), then load the app, a plain
  * browser-style Babylon.js WebXR program, and give it the platform's canvas.
  *
- * Usage: npm run dev [-- --frames N] [--passthrough] [--renderer webgl2|webgpu]
- *   --frames 0 runs until the session ends (Ctrl+C).
- * Environment: XR_RUNTIME_JSON (OpenXR loader) and the XR_* variables of
- * @kirknock/node-openxr-core's config/config.ts.
+ * Usage: npm run dev [-- --config <file>]
+ *   --config: the settings file (src/config/config.ts). It sets the frame count
+ *   ("frames", 0 = until the session ends), the renderer ("env.renderer") and
+ *   passthrough ("env.passthrough"); there are no options for them.
+ * Environment: XR_RUNTIME_JSON (OpenXR loader). The XR_* settings of
+ * @kirknock/node-openxr-core come from the config file's "env"
+ * (core's config/xr-env-config.ts), not from XR_* variables.
  */
 import { logRunSummary } from "@kirknock/node-openxr-core/platform/node-xr.js";
-import { parseRenderer, xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { logger } from "@kirknock/node-openxr-core/log.js";
-import { argInt } from "@kirknock/node-openxr-core/args.js";
+import { loadConfig, rejectMovedOptions } from "./config/config.js";
 
 const mainLog = logger("main");
 
 async function main(): Promise<void> {
-  const frames = argInt("frames", 0);
-  const env = xrEnv(process.env, xrEnvDebug(process.env));
-  const rendererFlag = process.argv.indexOf("--renderer");
-  const renderer = rendererFlag !== -1 ? parseRenderer(process.argv[rendererFlag + 1] ?? "(missing)") : env.renderer;
-  mainLog.info(`renderer: ${renderer}`);
-  const options = { passthrough: process.argv.includes("--passthrough"), env };
+  const args = process.argv.slice(2);
+  rejectMovedOptions(args);
+  const { config, file, source, created } = loadConfig(args, process.env);
+  mainLog.info(`config: ${file} (${source}${created ? ", created with the defaults" : ""}) name=${config.name}`);
+  const { frames, env } = config;
+  const { renderer } = env;
+  mainLog.info(`renderer: ${renderer}, passthrough: ${env.passthrough}, frames: ${frames === 0 ? "until stopped" : frames}`);
+  // Passthrough comes with the env (the profile reads env.passthrough).
+  const options = { env };
   // A run loads only its own renderer: a WebGL run never touches dawn.node, a WebGPU run never touches GL.
   const platform =
     renderer === "webgpu"

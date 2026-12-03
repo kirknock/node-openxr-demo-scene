@@ -13,7 +13,7 @@
 #   --no-build       deploy the existing out/ package as is
 #   --start-monado   start monado-service for the run (and stop it after) if
 #                    none is running
-#   run.sh args      e.g. --frames 600   or   check   (default runtime: monado)
+#   run.sh args      e.g. --config <file>   or   check   (default runtime: monado)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
