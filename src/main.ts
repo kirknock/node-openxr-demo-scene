@@ -6,10 +6,10 @@
  * Usage: npm run dev [-- --frames N] [--passthrough] [--renderer webgl2|webgpu]
  *   --frames 0 runs until the session ends (Ctrl+C).
  * Environment: XR_RUNTIME_JSON (OpenXR loader) and the XR_* variables of
- * @kirknock/node-openxr-core's config.ts.
+ * @kirknock/node-openxr-core's config/config.ts.
  */
 import { logRunSummary } from "@kirknock/node-openxr-core/platform/node-xr.js";
-import { parseRenderer, xrEnv } from "@kirknock/node-openxr-core/config.js";
+import { parseRenderer, xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { logger } from "@kirknock/node-openxr-core/log.js";
 import { argInt } from "@kirknock/node-openxr-core/args.js";
 
@@ -17,10 +17,11 @@ const mainLog = logger("main");
 
 async function main(): Promise<void> {
   const frames = argInt("frames", 0);
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
   const rendererFlag = process.argv.indexOf("--renderer");
-  const renderer = rendererFlag !== -1 ? parseRenderer(process.argv[rendererFlag + 1] ?? "(missing)") : xrEnv().renderer;
+  const renderer = rendererFlag !== -1 ? parseRenderer(process.argv[rendererFlag + 1] ?? "(missing)") : env.renderer;
   mainLog.info(`renderer: ${renderer}`);
-  const options = { passthrough: process.argv.includes("--passthrough") };
+  const options = { passthrough: process.argv.includes("--passthrough"), env };
   // A run loads only its own renderer: a WebGL run never touches dawn.node, a WebGPU run never touches GL.
   const platform =
     renderer === "webgpu"
