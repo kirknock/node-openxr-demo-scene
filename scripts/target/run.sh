@@ -2,11 +2,13 @@
 # node-openxr-demo-scene — run on the target machine (shipped in the package as run.sh).
 #
 #   ./run.sh [app args...]
-#   ./run.sh check                        machine check: env probe, input probe, test pattern
+#   ./run.sh check                        machine check: env probe, input probe, test pattern, headless Chrome
 #
-# App args: --config <file>. The frame count, the renderer and passthrough are set
-# in the config file ("frames", "env.renderer", "env.passthrough"; a webgpu renderer
-# needs the Dawn package in node_modules), by default ~/.config/node-openxr-demo-scene/config.json.
+# App args: --config <file> (the settings file; an absolute path, as the app runs
+# from this folder), by default ~/.config/node-openxr-demo-scene/config.json. The
+# frame count, the renderer, passthrough, the PC's keyboard and mouse and the panes
+# are set in it ("frames", "env.renderer", "env.passthrough", "inputs", "headlessBrowser";
+# a webgpu renderer needs the Dawn package in node_modules).
 # Every run is logged to logs/<timestamp>-<mode>.log next to this script.
 #
 # OpenXR runtime, first match wins:
@@ -16,8 +18,9 @@
 #   relative to their real location) and a manifest whose runtime library
 #   is missing is skipped.
 #
-# Defaults: XR_PROFILE=perf (override by exporting it). Other XR_* variables
-# pass through — see packages/core/src/config.ts in the node-openxr repository.
+# The app takes the profile and the other XR_* settings of @kirknock/node-openxr-core
+# from the settings file's "env", not from XR_* variables. The check tools still read
+# XR_* variables: XR_PROFILE=perf by default (override by exporting it).
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 
@@ -100,7 +103,7 @@ log="logs/$(date +%Y%m%d-%H%M%S)-${mode}.log"
 {
   echo "[run.sh] $(date -Is) mode=$mode host=$(hostname) node=$(node -v)"
   echo "[run.sh] runtime: $XR_RUNTIME_JSON ($runtime_source)"
-  echo "[run.sh] XR_PROFILE=$XR_PROFILE args: ${args[*]:-}"
+  echo "[run.sh] XR_PROFILE=$XR_PROFILE (check tools) args: ${args[*]:-}"
 } | tee "$log"
 
 if [[ "$mode" == "check" ]]; then
@@ -112,6 +115,10 @@ if [[ "$mode" == "check" ]]; then
     node $tools/$tool 2>&1 | tee -i -a "$log"
     (( PIPESTATUS[0] == 0 )) || status=1
   done
+  # The panes' Chrome: launches it as the app does (the bundled chrome-headless-shell).
+  echo "[run.sh] --- probe-browser.js" | tee -a "$log"
+  node dist/tools/probe-browser.js 2>&1 | tee -i -a "$log"
+  (( PIPESTATUS[0] == 0 )) || status=1
   echo "[run.sh] check $([[ $status == 0 ]] && echo PASSED || echo FAILED) — log: $log" | tee -a "$log"
   exit $status
 fi

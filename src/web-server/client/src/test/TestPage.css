@@ -1,0 +1,70 @@
+/* The title, the pane buttons, the last key event, then a text area filling the rest. */
+.test-page {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  font-family: sans-serif;
+  background: white;
+  color: #111;
+}
+
+.test-page h1 {
+  margin: 0;
+  font-size: 32px;
+}
+
+.test-page-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 16px;
+  color: #555;
+}
+
+/* The text area takes the height left. */
+.test-page-grow {
+  flex: 1;
+  min-height: 0;
+}
+
+.test-page-event {
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #f5f5f5;
+  font-family: monospace;
+  font-size: 18px;
+  color: #111;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.test-page-text {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 20px;
+  resize: none;
+}
+
+.test-page-text:focus {
+  outline: 2px solid #2563eb;
+  border-color: #2563eb;
+}
+
+/* Buttons for the page's own pane (xr_pane). */
+.test-page-pane {
+  display: flex;
+  gap: 12px;
+}
+
+.test-page-pane button {
+  padding: 10px 18px;
+  font-size: 18px;
+  cursor: pointer;
+}

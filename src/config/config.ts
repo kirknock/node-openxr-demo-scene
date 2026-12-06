@@ -1,38 +1,44 @@
 /**
  * The demo scene's settings, kept as a JSON file:
  *
- *   { "name": "node-openxr-demo-scene", "frames": 0, "env": { "renderer": "webgl2", ... } }
+ *   { "name": "node-openxr-demo-scene", "frames": 0, "isFloorVisible": true, "inputs": { ... }, "headlessBrowser": { ... },
+ *     "env": { "renderer": "webgl2", ... } }
  *
  * Which file, first match wins:
  *   --config <file>  ->  NODE_OPENXR_APP_CONFIG  ->
  *   $XDG_CONFIG_HOME/node-openxr-demo-scene/config.json (~/.config/... by default).
  * A missing file at the default place is created with the defaults on start
  * (so there is a file to edit); a missing file that was named (flag or
- * variable) is an error. A field left out of the file keeps
- * its default; a field of the wrong type (or a frames count that isn't a whole
- * number from 0) is an error. The "env" section
- * (node-openxr-core's XrEnv) is core's config/xr-env-config.ts.
+ * variable) is an error. A field left out of the file keeps its default; a
+ * field of the wrong type or a frames count that isn't a whole number from 0
+ * is an error; a field the app doesn't know is ignored. The sections: "inputs" (the PC's keyboards and
+ * mice) is @kirknock/node-openxr-headless's config/inputs-config.ts,
+ * "headlessBrowser" (the panes and their web server) its
+ * config/headless-browser-config.ts and "env" (node-openxr-core's XrEnv)
+ * core's config/xr-env-config.ts.
  *
  * Nothing here keeps what it loaded: the entry point calls loadConfig() and
  * passes the Config to whatever needs it. cli.ts loads it first (so a bad file
  * fails before the runtime is picked) and hands main.ts the file it found as an
- * absolute --config. This module imports only node: built-ins and core's
- * config/xr-env-config.ts (which loads nothing of the platform), so it is safe
- * to load before the platform.
+ * absolute --config. This module imports only node: built-ins, its sections'
+ * modules and core's config/xr-env-config.ts (which loads nothing of the
+ * platform), so it is safe to load before the platform.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { ConfigJson } from "./config-json.js";
 import { XrEnvConfig } from "@kirknock/node-openxr-core/config/xr-env-config.js";
+import { HeadlessBrowserConfig } from "@kirknock/node-openxr-headless/config/headless-browser-config.js";
+import { InputsConfig } from "@kirknock/node-openxr-headless/config/inputs-config.js";
 
 /** The fields that are plain values (the sections have classes of their own). */
-type ScalarFields = Omit<ConfigJson, "env">;
+type ScalarFields = Omit<ConfigJson, "inputs" | "headlessBrowser" | "env">;
 
 /** The environment variable naming the config file. */
 export const CONFIG_ENV = "NODE_OPENXR_APP_CONFIG";
 
-const DEFAULTS: Readonly<ScalarFields> = { name: "node-openxr-demo-scene", frames: 0 };
+const DEFAULTS: Readonly<ScalarFields> = { name: "node-openxr-demo-scene", frames: 0, isFloorVisible: true };
 
 /** Fields that must be whole numbers from 0. */
 const COUNTS: ReadonlySet<keyof ScalarFields> = new Set(["frames"]);
@@ -52,11 +58,17 @@ function field<K extends keyof ScalarFields>(json: Record<string, unknown>, key:
 export class Config implements ConfigJson {
   name: string;
   frames: number;
+  isFloorVisible: boolean;
+  inputs: InputsConfig;
+  headlessBrowser: HeadlessBrowserConfig;
   env: XrEnvConfig;
 
-  constructor(fields: Partial<ScalarFields> & { env?: XrEnvConfig } = {}) {
+  constructor(fields: Partial<ScalarFields> & { inputs?: InputsConfig; headlessBrowser?: HeadlessBrowserConfig; env?: XrEnvConfig } = {}) {
     this.name = fields.name ?? DEFAULTS.name;
     this.frames = fields.frames ?? DEFAULTS.frames;
+    this.isFloorVisible = fields.isFloorVisible ?? DEFAULTS.isFloorVisible;
+    this.inputs = fields.inputs ?? new InputsConfig();
+    this.headlessBrowser = fields.headlessBrowser ?? new HeadlessBrowserConfig();
     this.env = fields.env ?? new XrEnvConfig();
   }
 
@@ -67,6 +79,10 @@ export class Config implements ConfigJson {
     return new Config({
       name: field(json, "name", source),
       frames: field(json, "frames", source),
+      isFloorVisible: field(json, "isFloorVisible", source),
+      inputs: json.inputs === undefined ? undefined : InputsConfig.fromJSON(json.inputs, `${source}: inputs`),
+      headlessBrowser:
+        json.headlessBrowser === undefined ? undefined : HeadlessBrowserConfig.fromJSON(json.headlessBrowser, `${source}: headlessBrowser`),
       env: json.env === undefined ? undefined : XrEnvConfig.fromJSON(json.env, `${source}: env`),
     });
   }
@@ -84,7 +100,14 @@ export class Config implements ConfigJson {
 
   /** Called by JSON.stringify: exactly the file's fields. */
   toJSON(): ConfigJson {
-    return { name: this.name, frames: this.frames, env: this.env.toJSON() };
+    return {
+      name: this.name,
+      frames: this.frames,
+      isFloorVisible: this.isFloorVisible,
+      inputs: this.inputs.toJSON(),
+      headlessBrowser: this.headlessBrowser.toJSON(),
+      env: this.env.toJSON(),
+    };
   }
 
   /** Writes the config as a file, creating its folder. */
@@ -113,15 +136,12 @@ export function configPath(args: readonly string[], env: NodeJS.ProcessEnv): { f
   return { file: defaultConfigPath(env), source: "default", required: false };
 }
 
-/** Options that became config fields: the field each one moved to. */
-const MOVED_OPTIONS: Readonly<Record<string, string>> = { "--frames": "frames", "--renderer": "env.renderer", "--passthrough": "env.passthrough" };
-
-/** An error for an option that is now set in the config file (so it isn't silently ignored). */
-export function rejectMovedOptions(args: readonly string[]): void {
-  for (const arg of args) {
-    const option = arg.split("=")[0]!;
-    const moved = MOVED_OPTIONS[option];
-    if (moved !== undefined) throw new Error(`${option} is gone: set "${moved}" in the config file instead`);
+/** An error for any argument but --config <file> (or --config=<file>): everything else is set in the config file. */
+export function rejectUnknownOptions(args: readonly string[]): void {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--config") i++;
+    else if (!arg.startsWith("--config=")) throw new Error(`unknown option ${arg}: only --config <file> is taken, everything else is set in the config file`);
   }
 }
 

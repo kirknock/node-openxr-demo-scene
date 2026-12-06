@@ -1,0 +1,42 @@
+{
+  "name": "node-openxr-demo-scene",
+  "frames": 0,
+  "isFloorVisible": true,
+  "inputs": {
+    "grabInputs": false,
+    "noInputs": false,
+    "ignoreDevices": [
+      "^WayVR (Keyboard|Mouse)$"
+    ],
+    "keyboardSwitcher": "dummy",
+    "layoutsToPreload": [
+      "us",
+      "gb"
+    ],
+    "layoutDefault": "us"
+  },
+  "headlessBrowser": {
+    "isEnabled": true,
+    "webPort": 5180,
+    "webHost": "127.0.0.1",
+    "webUrl": ""
+  },
+  "env": {
+    "profile": "auto",
+    "renderScale": 1,
+    "passthrough": false,
+    "renderer": "webgl2",
+    "webgpuValidate": false,
+    "premultipliedAlpha": true,
+    "eyeHeight": 1.6,
+    "net": "auto",
+    "synthInput": false,
+    "debug": {
+      "input": false,
+      "scene": false,
+      "pixel": false,
+      "gl": false,
+      "glTraceAll": false
+    }
+  }
+}

@@ -3,9 +3,17 @@
  *
  * Asserts:
  *   - a saved config loads back equal; JSON.stringify gives exactly the file's fields
- *   - a field left out keeps its default; a field of the wrong type, a non-object and bad JSON are errors
+ *   - a field left out keeps its default; a field of the wrong type, a name that isn't one of its
+ *     choices (inputs.keyboardSwitcher), a non-object and bad JSON are errors
  *   - "frames": 0 by default, a whole number from 0; anything else is an error
- *   - the options that became fields (--frames, --renderer, --passthrough) are errors naming the field
+ *   - only --config <file> (or --config=<file>) is taken: any other argument is an error;
+ *     a field the app doesn't know (an old one, such as "renderer") is ignored
+ *   - the "inputs" section: grabInputs and noInputs false, ignoreDevices WayVR's keyboard and mouse,
+ *     keyboardSwitcher "dummy", layoutsToPreload ["us", "gb"] and layoutDefault "us" by default (an
+ *     empty layout name is an error); read with its defaults for what is left out; a wrong type, an
+ *     unknown switcher or an invalid regular expression is an error
+ *   - the "headlessBrowser" section: defaults (panes on, port 5180, 127.0.0.1, no webUrl), read with its
+ *     defaults for what is left out; a bad port, an empty host or a webUrl that isn't http(s) is an error
  *   - the "env" section (XrEnv): saved and loaded back with every field, defaults are core's for an empty
  *     environment, "timing" is left out while undefined, a bad name, a number out of range or a wrong
  *     type (debug flags included) is an error
@@ -18,8 +26,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
-import { CONFIG_ENV, Config, configPath, defaultConfigPath, loadConfig, rejectMovedOptions } from "../src/config/config.js";
+import { CONFIG_ENV, Config, configPath, defaultConfigPath, loadConfig, rejectUnknownOptions } from "../src/config/config.js";
 import { XrEnvConfig } from "@kirknock/node-openxr-core/config/xr-env-config.js";
+import { InputsConfig } from "@kirknock/node-openxr-headless/config/inputs-config.js";
+import { DEFAULT_PORT } from "../src/web-server/server.js";
 
 function fail(msg: string): never {
   console.error(`CONFIG SMOKE: FAIL (${msg})`);
@@ -45,10 +55,13 @@ try {
   const env: NodeJS.ProcessEnv = { XDG_CONFIG_HOME: join(dir, "xdg") };
 
   const file = join(dir, "nested", "config.json");
-  new Config({ name: "my scene", frames: 1800 }).save(file);
+  new Config({ name: "my scene", frames: 1800, isFloorVisible: false, inputs: new InputsConfig({ grabInputs: true, noInputs: true, keyboardSwitcher: "X11" }) }).save(file);
   const back = Config.load(file);
-  check(back.name === "my scene" && back.frames === 1800, "saved config loads back");
-  check(JSON.stringify(back) === '{"name":"my scene","frames":1800,"env":{"profile":"auto","renderScale":1,"passthrough":false,"renderer":"webgl2","webgpuValidate":false,"premultipliedAlpha":true,"eyeHeight":1.6,"net":"auto","synthInput":false,"debug":{"input":false,"scene":false,"pixel":false,"gl":false,"glTraceAll":false}}}', `JSON fields: ${JSON.stringify(back)}`);
+  check(back.name === "my scene" && back.frames === 1800 && !back.isFloorVisible && back.inputs.grabInputs && back.inputs.noInputs && back.inputs.keyboardSwitcher === "X11", "saved config loads back");
+  check(JSON.stringify(back) === '{"name":"my scene","frames":1800,"isFloorVisible":false,' +
+    '"inputs":{"grabInputs":true,"noInputs":true,"ignoreDevices":["^WayVR (Keyboard|Mouse)$"],"keyboardSwitcher":"X11","layoutsToPreload":["us","gb"],"layoutDefault":"us"},' +
+    '"headlessBrowser":{"isEnabled":true,"webPort":5180,"webHost":"127.0.0.1","webUrl":""},' +
+    '"env":{"profile":"auto","renderScale":1,"passthrough":false,"renderer":"webgl2","webgpuValidate":false,"premultipliedAlpha":true,"eyeHeight":1.6,"net":"auto","synthInput":false,"debug":{"input":false,"scene":false,"pixel":false,"gl":false,"glTraceAll":false}}}', `JSON fields: ${JSON.stringify(back)}`);
 
   // env: every field saved and loaded back.
   const envFile = join(dir, "env-config.json");
@@ -90,20 +103,70 @@ try {
   throws(() => Config.fromJSON({ env: { debug: [] } }, "f.json"), "f.json: env: debug: expected a JSON object", "debug not an object");
   throws(() => Config.fromJSON({ env: "webgpu" }, "f.json"), "f.json: env: expected a JSON object", "env not an object");
 
-
   check(new Config().name === "node-openxr-demo-scene", "default name");
+  const defaults = new Config();
+  check(
+    defaults.isFloorVisible && !defaults.inputs.grabInputs && !defaults.inputs.noInputs && defaults.inputs.keyboardSwitcher === "dummy" && defaults.headlessBrowser.isEnabled,
+    "defaults: floor shown, PC inputs read and not grabbed, dummy switcher, panes on",
+  );
   check(new Config().frames === 0 && Config.fromJSON({}).frames === 0, "frames defaults to 0 (until stopped)");
   check(Config.fromJSON({ frames: 0 }).frames === 0 && Config.fromJSON({ frames: 600 }).frames === 600, "frames is read");
   throws(() => Config.fromJSON({ frames: -1 }, "f.json"), 'f.json: "frames" must be a whole number from 0, got -1', "negative frames");
   throws(() => Config.fromJSON({ frames: 1.5 }, "f.json"), '"frames" must be a whole number from 0', "fractional frames");
   throws(() => Config.fromJSON({ frames: "600" }, "f.json"), 'f.json: "frames" must be a number', "frames of the wrong type");
-  rejectMovedOptions(["--config", "x.json", "--other"]);
-  throws(() => rejectMovedOptions(["--frames", "600"]), '--frames is gone: set "frames" in the config file instead', "--frames");
-  throws(() => rejectMovedOptions(["--renderer=webgpu"]), '--renderer is gone: set "env.renderer"', "--renderer=");
-  throws(() => rejectMovedOptions(["--passthrough"]), '--passthrough is gone: set "env.passthrough"', "--passthrough");
-  const partial = Config.fromJSON({ somethingElse: 1 });
-  check(partial.name === "node-openxr-demo-scene", "left-out field keeps its default, an unknown one is ignored");
+  rejectUnknownOptions([]);
+  rejectUnknownOptions(["--config", "x.json"]);
+  rejectUnknownOptions(["--config=x.json"]);
+  throws(() => rejectUnknownOptions(["--config", "x.json", "--frames", "600"]), "unknown option --frames: only --config <file> is taken", "--frames");
+  throws(() => rejectUnknownOptions(["--renderer=webgpu"]), "unknown option --renderer=webgpu", "--renderer=");
+  throws(() => rejectUnknownOptions(["extra"]), "unknown option extra", "a plain argument");
+  check(Config.fromJSON({ renderer: "webgpu", grabInputs: true }).env.renderer === "webgl2", "old fields are ignored");
+  const partial = Config.fromJSON({ isFloorVisible: false, somethingElse: 1 });
+  check(!partial.isFloorVisible && partial.name === "node-openxr-demo-scene", "left-out field keeps its default, an unknown one is ignored");
+  throws(() => Config.fromJSON({ isFloorVisible: 0 }, "f.json"), 'f.json: "isFloorVisible" must be a boolean', "wrong type (isFloorVisible)");
   throws(() => Config.fromJSON({ name: 1 }, "f.json"), 'f.json: "name" must be a string, got 1', "wrong type (name)");
+  throws(() => Config.fromJSON({ inputs: { keyboardSwitcher: "wayland" } }, "f.json"), 'f.json: inputs: "keyboardSwitcher" must be one of "X11", "dummy", "gnome", "kdeplasma", "sway", "hyprland", got "wayland"', "unknown switcher");
+  throws(() => Config.fromJSON({ inputs: { keyboardSwitcher: "x11" } }, "f.json"), '"keyboardSwitcher" must be one of', "switcher names are exact");
+  for (const name of ["gnome", "kdeplasma", "sway", "hyprland"] as const) {
+    check(Config.fromJSON({ inputs: { keyboardSwitcher: name } }).inputs.keyboardSwitcher === name, `the ${name} switcher can be chosen`);
+  }
+  throws(() => Config.fromJSON({ inputs: { keyboardSwitcher: "Sway" } }, "f.json"), '"keyboardSwitcher" must be one of "X11", "dummy", "gnome", "kdeplasma", "sway", "hyprland"', "Wayland switcher names are exact");
+  throws(() => Config.fromJSON({ inputs: [] }, "f.json"), "f.json: inputs: expected a JSON object", "inputs not an object");
+  const hb = Config.fromJSON({ headlessBrowser: { isEnabled: false, webUrl: "http://localhost:5173" } }, "f.json").headlessBrowser;
+  check(!hb.isEnabled && hb.webUrl === "http://localhost:5173" && hb.webPort === 5180 && hb.webHost === "127.0.0.1", "the headlessBrowser section is read, the rest kept");
+  check(new Config().headlessBrowser.webPort === DEFAULT_PORT, "webPort's default is the web server's DEFAULT_PORT");
+  check(Config.fromJSON({ headlessBrowser: { webPort: 1, webHost: "0.0.0.0" } }).headlessBrowser.webHost === "0.0.0.0", "webPort 1 and another host are allowed");
+  throws(() => Config.fromJSON({ headlessBrowser: { webPort: 0 } }, "f.json"), 'f.json: headlessBrowser: "webPort" must be a whole number from 1 to 65535, got 0', "port 0");
+  throws(() => Config.fromJSON({ headlessBrowser: { webPort: 65536 } }, "f.json"), '"webPort" must be a whole number from 1 to 65535', "port above 65535");
+  throws(() => Config.fromJSON({ headlessBrowser: { webPort: "5180" } }, "f.json"), 'f.json: headlessBrowser: "webPort" must be a number', "port of the wrong type");
+  throws(() => Config.fromJSON({ headlessBrowser: { webHost: "" } }, "f.json"), 'f.json: headlessBrowser: "webHost" must not be empty', "empty host");
+  throws(() => Config.fromJSON({ headlessBrowser: { webUrl: "localhost:5173" } }, "f.json"), 'f.json: headlessBrowser: "webUrl" must be "" or an http(s) address', "webUrl without http");
+  throws(() => Config.fromJSON({ headlessBrowser: { isEnabled: "no" } }, "f.json"), 'f.json: headlessBrowser: "isEnabled" must be a boolean', "isEnabled of the wrong type");
+  throws(() => Config.fromJSON({ headlessBrowser: [] }, "f.json"), "f.json: headlessBrowser: expected a JSON object", "headlessBrowser not an object");
+  const grab = Config.fromJSON({ inputs: { grabInputs: true } }).inputs;
+  check(grab.grabInputs && !grab.noInputs && grab.keyboardSwitcher === "dummy", "inputs.grabInputs is read, the rest kept");
+  check(Config.fromJSON({ inputs: { noInputs: true } }).inputs.noInputs, "inputs.noInputs is read");
+  throws(() => Config.fromJSON({ inputs: { grabInputs: "yes" } }, "f.json"), 'f.json: inputs: "grabInputs" must be a boolean', "wrong type (grabInputs)");
+  throws(() => Config.fromJSON({ inputs: { noInputs: 1 } }, "f.json"), 'f.json: inputs: "noInputs" must be a boolean', "wrong type (noInputs)");
+  // The devices left alone.
+  check(JSON.stringify(new Config().inputs.ignoreDevices) === '["^WayVR (Keyboard|Mouse)$"]', "ignoreDevices: WayVR's keyboard and mouse by default");
+  const ignored = Config.fromJSON({ inputs: { ignoreDevices: ["^Yubico", "Tablet$"] } }).inputs;
+  check(JSON.stringify(ignored.toJSON().ignoreDevices) === '["^Yubico","Tablet$"]' && ignored.keyboardSwitcher === "dummy", "ignoreDevices is read and saved, the rest kept");
+  check(Config.fromJSON({ inputs: { ignoreDevices: [] } }).inputs.ignoreDevices.length === 0, "an empty ignoreDevices ignores nothing");
+  throws(() => Config.fromJSON({ inputs: { ignoreDevices: "WayVR" } }, "f.json"), 'f.json: inputs: "ignoreDevices" must be an array of regular expressions, got "WayVR"', "ignoreDevices not an array");
+  throws(() => Config.fromJSON({ inputs: { ignoreDevices: [""] } }, "f.json"), '"ignoreDevices" must be an array of regular expressions', "an empty pattern");
+  throws(() => Config.fromJSON({ inputs: { ignoreDevices: ["("] } }, "f.json"), 'f.json: inputs: "ignoreDevices": "(" is not a valid regular expression', "an invalid pattern");
+  // The virtual keyboard's layouts.
+  const layouts = new Config().inputs;
+  check(JSON.stringify(layouts.layoutsToPreload) === '["us","gb"]' && layouts.layoutDefault === "us", "layouts: us and gb preloaded, us by default");
+  const read = Config.fromJSON({ inputs: { layoutsToPreload: ["de", "fr(nodeadkeys)"], layoutDefault: "fr(nodeadkeys)" } }).inputs;
+  check(JSON.stringify(read.layoutsToPreload) === '["de","fr(nodeadkeys)"]' && read.layoutDefault === "fr(nodeadkeys)" && read.keyboardSwitcher === "dummy", "layouts are read, the rest kept");
+  check(new Config().inputs.layoutsToPreload !== new Config().inputs.layoutsToPreload, "each config has its own list");
+  throws(() => Config.fromJSON({ inputs: { layoutsToPreload: "us" } }, "f.json"), 'f.json: inputs: "layoutsToPreload" must be an array of layout names, got "us"', "layoutsToPreload not an array");
+  throws(() => Config.fromJSON({ inputs: { layoutsToPreload: ["us", 1] } }, "f.json"), '"layoutsToPreload" must be an array of layout names', "a layout name that isn't a string");
+  throws(() => Config.fromJSON({ inputs: { layoutsToPreload: [""] } }, "f.json"), '"layoutsToPreload" must be an array of layout names', "an empty layout name");
+  throws(() => Config.fromJSON({ inputs: { layoutDefault: 1 } }, "f.json"), 'f.json: inputs: "layoutDefault" must be a string', "layoutDefault of the wrong type");
+  throws(() => Config.fromJSON({ inputs: { layoutDefault: "" } }, "f.json"), 'f.json: inputs: "layoutDefault" must be a layout name', "an empty layoutDefault");
   throws(() => Config.fromJSON([1], "f.json"), "f.json: expected a JSON object", "array");
   throws(() => Config.fromJSON(null, "f.json"), "f.json: expected a JSON object", "null");
   const bad = join(dir, "bad.json");

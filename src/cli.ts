@@ -5,8 +5,9 @@
  *
  * Usage: node-openxr-demo-scene [--config <file>]
  *
- * The frame count, the renderer and passthrough are set in the config file
- * ("frames", "env.renderer", "env.passthrough"), not by options.
+ * The frame count, the renderer, passthrough, the PC's keyboard and mouse and
+ * the panes are set in the config file ("frames", "env.renderer",
+ * "env.passthrough", "inputs", "headlessBrowser"), not by options.
  *
  * The config file (config/config.ts) is loaded first, before the runtime is
  * picked; a relative --config path is relative to where the command is run.
@@ -30,13 +31,14 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG_ENV, defaultConfigPath, loadConfig, rejectMovedOptions } from "./config/config.js";
+import { CONFIG_ENV, defaultConfigPath, loadConfig, rejectUnknownOptions } from "./config/config.js";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const HELP = `Usage: node-openxr-demo-scene [options]
 
-Runs the Babylon.js WebXR demo scene on an OpenXR runtime (Linux, Node.js 24+).
+Runs the Babylon.js WebXR demo scene with headless browser panes on an OpenXR
+runtime (Linux, Node.js 24+).
 
 Options:
   --config <file>                settings file (default: ${CONFIG_ENV},
@@ -44,8 +46,15 @@ Options:
   --version                      print the version
   --help                         print this help
 
-The frame count, the renderer and passthrough are set in the config file:
-"frames" (0 = until Ctrl+C), "env.renderer" (webgl2 | webgpu), "env.passthrough".
+Everything else is set in the config file: "frames" (0 = until Ctrl+C),
+"env.renderer" (webgl2 | webgpu), "env.passthrough", "inputs": "noInputs" (panes
+take the controllers only, not the keyboard and mouse read from /dev/input),
+"grabInputs" (take them exclusively while running; Ctrl+C on the keyboard still
+quits), "keyboardSwitcher" (X11 | gnome | kdeplasma | sway | hyprland | dummy), and
+"headlessBrowser": "isEnabled" (false: no web server, headless browser or panes),
+"webPort" (default 5180; if taken, the next free one), "webHost" (default
+127.0.0.1; 0.0.0.0 for other devices), "webUrl" (show the pages of a server
+already running there, e.g. npm run web:dev: http://localhost:5173).
 The OpenXR runtime is the manifest in XR_RUNTIME_JSON, else the system's active
 runtime, else Monado.
 `;
@@ -117,21 +126,15 @@ function main(): Promise<unknown> {
   // Before anything else, and before the chdir below.
   let loaded: ReturnType<typeof loadConfig>;
   try {
-    rejectMovedOptions(args);
+    rejectUnknownOptions(args);
     loaded = loadConfig(args, process.env);
   } catch (err) {
     fail(`config: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // --config is the command's own; the rest goes on to main.ts, with the config
-  // file as an absolute --config (it exists now, created if it was missing).
+  // main.ts gets the config file as an absolute --config (it exists now, created if it was missing).
   if (loaded.created) console.log(`[cli] config: created ${loaded.file} with the defaults`);
-  const appArgs: string[] = ["--config", loaded.file];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (arg === "--config") i++;
-    else if (!arg.startsWith("--config=")) appArgs.push(arg);
-  }
+  const appArgs = ["--config", loaded.file];
 
   const { manifest, source } = chooseRuntime();
   process.env.XR_RUNTIME_JSON = manifest;
