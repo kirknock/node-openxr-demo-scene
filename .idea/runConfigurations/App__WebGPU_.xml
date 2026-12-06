@@ -1,6 +1,5 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="App (WebGPU)" type="NodeJSConfigurationType" node-parameters="--import tsx" path-to-js-file="$PROJECT_DIR$/src/cli.ts" application-parameters="--config configs/webgpu.json" working-dir="$PROJECT_DIR$">
-    <envs />
+  <configuration default="false" name="App (WebGPU)" type="NodeJSConfigurationType" application-parameters="--config configs/webgpu.json" node-parameters="--import tsx" path-to-js-file="src/cli.ts" working-dir="$PROJECT_DIR$">
     <method v="2" />
   </configuration>
 </component>
