@@ -42,7 +42,7 @@ node-openxr-demo-scene --config webgpu-1800.json         # e.g. { "frames": 1800
 | `--config <file>` | settings file (see [Configuration](#configuration)). Default: `NODE_OPENXR_APP_CONFIG`, then `~/.config/node-openxr-demo-scene/config.json`, created with the defaults if missing |
 | `--version`, `--help` | |
 
-The frame count, the renderer, passthrough, the PC's keyboard and mouse and the panes are set in the config file (`frames`, `env.renderer`, `env.passthrough`, `inputs`, `headlessBrowser`). Any other option stops the app with `unknown option`; a field the app doesn't know is ignored.
+The frame count, the renderer, passthrough, the PC's keyboard and mouse, the panes and the phones' camera feeds are set in the config file (`frames`, `env.renderer`, `env.passthrough`, `inputs`, `headlessBrowser`, `videoPanes`). Any other option stops the app with `unknown option`; a field the app doesn't know is ignored.
 
 The OpenXR runtime, first match wins: the manifest in `XR_RUNTIME_JSON`, then the system's active runtime (`~/.config/openxr/1`, `/etc/xdg/openxr/1`), then Monado's manifest.
 
@@ -56,7 +56,7 @@ The settings live in a JSON file. Which one, first match wins:
 
 **Created on start.** When the app starts and the default file (3) does not exist, it writes that file with the defaults, creating the folder too, and says so in the log. Both ways of starting do this: the `node-openxr-demo-scene` command and `dist/main.js` run directly (as `run.sh` does on the target). `--help` and `--version` don't. An existing file is only read, never rewritten. A file named with `--config` or the variable must exist: a missing one is an error and is not created, so a typo doesn't leave a stray file. If the default file can't be written (the folder isn't writable), the app stops with `cannot create the default config file <file>`.
 
-The default file is [`config.example.json`](config.example.json); [`configs/`](configs) holds examples: `webgpu.json` and `passthrough.json` are the default file with `env.renderer` set to `webgpu` and `env.passthrough` to `true`, and `vite.json` sets only `headlessBrowser.webUrl`.
+The default file is [`config.example.json`](config.example.json); [`configs/`](configs) holds examples: `webgpu.json` and `passthrough.json` are the default file with `env.renderer` set to `webgpu` and `env.passthrough` to `true`, plus a sample `videoPanes` feed (`kitchen`) to change to your phone's address and key, and `vite.json` sets only `headlessBrowser.webUrl`.
 A field left out keeps its default, so `{ "env": { "renderer": "webgpu" } }` is a complete file.
 
 | Field | |
@@ -74,6 +74,7 @@ A field left out keeps its default, so `{ "env": { "renderer": "webgpu" } }` is 
 | `headlessBrowser.webPort` | the panes' web server's preferred port, 1–65535; if taken, the next free one. Default `5180` |
 | `headlessBrowser.webHost` | the address it listens on. Default `"127.0.0.1"`; `"0.0.0.0"` for other devices |
 | `headlessBrowser.webUrl` | `""` (default) starts the app's own server. An http(s) address shows the pages of a server already running there instead, such as `npm run web:dev`'s `"http://localhost:5173"` ([`configs/vite.json`](configs/vite.json)) |
+| `videoPanes` | phones' camera feeds as panes (below, "Video panes"): `decoder` (`auto`, default: VAAPI, then NVDEC, then software; or `vaapi`, `nvdec`, `software`), `vaapiDevice` (default `/dev/dri/renderD128`) and `feeds`, one per phone. Default: no feeds, no video panes |
 | `env.profile` | `dev`, `perf` or `auto` (decided once the GPU is known: software GL is `dev`) |
 | `env.renderScale` | swapchain scale, above 0 and at most 1 |
 | `env.timing` | per-stage frame timing; left out (the default), it's on under `perf` |
@@ -86,7 +87,7 @@ A field left out keeps its default, so `{ "env": { "renderer": "webgpu" } }` is 
 | `env.synthInput` | fixed controller poses and demo input (dev VM only) |
 | `env.debug.input` / `scene` / `pixel` / `gl` / `glTraceAll` | debug logging (`scene`, `pixel` and `gl` cost fps) |
 
-- `env` is `@kirknock/node-openxr-core`'s `XrEnv` (read and written by its `config/xr-env-config.ts`); `inputs` and `headlessBrowser` are `@kirknock/node-openxr-headless`'s `config/inputs-config.js` and `config/headless-browser-config.js`. These settings come only from the file: the `XR_*` variables no longer change them. `XR_RUNTIME_JSON` still picks the runtime.
+- `env` is `@kirknock/node-openxr-core`'s `XrEnv` (read and written by its `config/xr-env-config.ts`); `inputs` and `headlessBrowser` are `@kirknock/node-openxr-headless`'s `config/inputs-config.js` and `config/headless-browser-config.js`; `videoPanes` is `@kirknock/node-openxr-video-source`'s `VideoPaneConfig` (`src/video-source/videoPaneConfig.ts`). These settings come only from the file: the `XR_*` variables no longer change them. `XR_RUNTIME_JSON` still picks the runtime.
 - These stop the app with an error naming the file and the field:
   - a field of the wrong type, a name that isn't one of the field's choices (exact case: `"X11"`, `"dummy"`) or a number out of range
   - bad JSON, or a file that isn't a JSON object
@@ -126,7 +127,7 @@ npm run typecheck
 
 - Tests are standalone smoke programs (`tests/*-smoke.ts`) that print ok/FAIL lines and exit non-zero on failure; there is no test framework. Groups are listed in `tests/groups.mjs` — add new tests there (and usually an `npm run smoke:*` script).
 - The app itself is never run by the test runner; it is run by hand, on the target (`scripts/package.sh`, `scripts/deploy.sh user@host --run check`; see README).
-- Diagnostics: `npm run probe`, `probe:env`, `probe:input`, `probe:bindings`, `pattern`.
+- Diagnostics: `npm run probe`, `probe:env`, `probe:input`, `probe:bindings`, `probe:decoder`, `pattern`.
 
 
 ## Conventions and constraints
@@ -142,7 +143,7 @@ npm run typecheck
 |---|---|
 | `src/cli.ts` | the package's command `node-openxr-demo-scene`: picks the OpenXR runtime (`XR_RUNTIME_JSON`, the active runtime, Monado), switches to the package folder, then runs `main.ts` |
 | `configs/` | example config files (`webgpu.json` and `passthrough.json`: the full default file with one setting changed; `vite.json`) for the WebStorm run configurations and `scripts/run.sh --config` |
-| `src/config/` | the config file (see [Configuration](#configuration)): `config.ts` finds, reads, creates and saves it; `config-json.ts` is its JSON shape; `@kirknock/node-openxr-headless`'s `config/inputs-config.js` its `inputs` section and `config/headless-browser-config.js` its `headlessBrowser` section |
+| `src/config/` | the config file (see [Configuration](#configuration)): `config.ts` finds, reads, creates and saves it; `config-json.ts` is its JSON shape; `@kirknock/node-openxr-headless`'s `config/inputs-config.js` its `inputs` section and `config/headless-browser-config.js` its `headlessBrowser` section, `src/video-source/videoPaneConfig.ts` its `videoPanes` section (the package's `VideoPaneConfig`) |
 | `src/main.ts` | entry: starts the panes' web server and opens the PC's keyboard and mouse, then starts the platform (`@kirknock/node-openxr-webgl`, or `@kirknock/node-openxr-webgpu` when `env.renderer` is `webgpu`), then loads the app and runs the frame loop |
 | `src/app/` | the application: browser-style Babylon code that imports only `@babylonjs/*`, `@kirknock/node-openxr-babylonjs`, `@kirknock/node-openxr-headless` (the panes) and its own files (never `@kirknock/node-openxr-core` etc.), so it would run in a browser unchanged |
 | `src/app/scene.ts` | the scene: light and dot-grid floor; `src/app/index.ts` adds the content: `assets/DamagedHelmet.glb` (spinning) and the welcome sign |
@@ -153,6 +154,7 @@ npm run typecheck
 | `@kirknock/node-openxr-inputs-layouts` | the keyboard layout the app assumes, by XKB name (`us`, `de(nodeadkeys)`): `LayoutSwitcher` (`layout`, `subscribe`/`unsubscribe`, `notifyLayoutChanged` for the app to say the layout changed, which tells subscribers but never switches the desktop) and its switchers: `X11KeyboardSwitcher` (libX11 through koffi, a few readings a second), for Wayland `GnomeKeyboardSwitcher`, `KDEPlasmaKeyboardSwitcher`, `SwayKeyboardSwitcher`, `HyprlandKeyboardSwitcher` (each desktop's own tools, no polling), and `DummyKeyboardSwitcher` (watches nothing). Its own repository has their tests and the desktop's layout list `xkb-layouts.json`. The package's `createKeyboardSwitcher` makes the one the settings file's `inputs.keyboardSwitcher` names (falling back to the dummy), `main.ts` disposes it at the end; only `LayoutSwitcherSource` (the package's `hw-inputs/`) listens to it, reporting the layout and its changes as "state" events to `PaneHost`, which keeps it in `InputFocus.layout`, with or without the PC's input (`inputs.noInputs`). The virtual keyboard page's `sendLayout` reaches it through `notifyLayoutChanged`. The app, the panes and the pages don't get the switcher |
 | `src/web-server/server.ts` | Express server for the panes' pages: serves `dist/web` and answers other paths with `index.html`; started by `main.ts` on 127.0.0.1, port 5180 or, if that is taken, the next free one; the panes are given the address it actually got |
 | `src/web-server/client/` | the pages, Vite + React + Tailwind/shadcn: `/keyboard` (the package's keyboard page, `@kirknock/node-openxr-headless/web/keyboard.js`, built into this client: a full keyboard that sends keys through the `cdp_keyboard_channel` binding, drawn in the layout the app says is selected; under it a button for each layout offered — `inputs.layoutsToPreload` and `inputs.layoutDefault`, which the page asks the app for over the binding, then each layout the app reports — with the selected one pressed; a click asks for another), `/test` ("Test Keyboard": buttons that hide its pane for 3 s and close it, the last key event received, as text, and a text area to type into). Any page can close, hide or show its own pane through the `xr_pane` binding (the package's `web/pane-channel.js`: `closePane`, `hidePane`, `showPane`), `/table` (shadcn table demo); built into `dist/web` by `npm run build` |
+| `src/video-source/` | everything that uses `@kirknock/node-openxr-video-source` (0.1.1 from npm): the `videoPanes` section (`videoPaneConfig.ts`, the package's `VideoPaneConfig`) and `startVideoPanes` (`videoPanes.ts`: the package's `VideoPanePlugin`, one feed and one pane per configured phone, loaded only when there are feeds; `main.ts` starts it through `startApp`'s `onScene` and stops the feeds before the platform shuts down) |
 | `src/tools/probe-browser.ts` | `npm run probe:browser`: launches headless Chrome, opens a page and shuts down |
 | `assets/` | local assets, loaded by URL relative to the working directory: `DamagedHelmet.glb`, `fonts/DejaVuSans-Bold.ttf` (credits and licences in `assets/README.md`) |
 | `scripts/run.sh` | runs `dist/main.js` (or `src/main.ts`) with `XR_RUNTIME_JSON` set (Monado by default) |
@@ -169,9 +171,39 @@ scripts/run.sh --config configs/webgpu.json    # WebGPU (configs/ holds example 
 XR_RUNTIME_JSON=/path/to/wivrn.json scripts/run.sh
 ```
 
-Diagnostics from the packages: `npm run probe`, `npm run probe:env`, `npm run probe:input`, `npm run probe:bindings`, `npm run pattern`; `npm run probe:browser` launches the panes' headless Chrome.
+Diagnostics from the packages: `npm run probe`, `npm run probe:env`, `npm run probe:input`, `npm run probe:bindings`, `npm run probe:decoder` (which libavcodec decoders open: VAAPI, NVDEC, software), `npm run pattern`; `npm run probe:browser` launches the panes' headless Chrome.
 
 ### The PC's keyboard and mouse on the panes
+
+#### Which `inputs` settings to use
+
+**With WayVR:** start WayVR first, then this app. Use the button left of the virtual keyboard pane's grab bar (see "Handing them over" below) to take the keyboard and mouse for the panes and to give them back to WayVR and the desktop.
+
+```json
+"inputs": {
+  "keyboardSwitcher": "X11",
+  "grabInputs": false,
+  "noInputs": false,
+  "ignoreDevices": ["^WayVR (Keyboard|Mouse)$"],
+  "layoutDefault": "us",
+  "layoutsToPreload": ["us", "gb"]
+}
+```
+
+**As a standalone app** (no WayVR): the physical keyboard and mouse aren't read. The panes take the controllers and the virtual `/keyboard` pane only. These are the defaults.
+
+```json
+"inputs": {
+  "keyboardSwitcher": "dummy",
+  "grabInputs": false,
+  "noInputs": true,
+  "ignoreDevices": ["^WayVR (Keyboard|Mouse)$"],
+  "layoutDefault": "us",
+  "layoutsToPreload": ["us", "gb"]
+}
+```
+
+#### How it works
 
 The app reads the PC's real keyboards and mice with `@kirknock/node-openxr-inputs` (`@kirknock/node-openxr-headless/hw-inputs/index.js`). It reads them from `/dev/input` (evdev), below X11 and Wayland, so no window or focus is needed. Each event goes to one page:
 
@@ -204,6 +236,28 @@ Mouse buttons (left, right, middle, back, forward), double-clicks, the wheel (10
   - WayVR's `--capture-input` grabs only once at start: don't combine it with `grabInputs: true` when this app is already running.
 - **`inputs.noInputs: true`:** turns the physical keyboard and mouse off.
 - **Tablets:** absolute pointers (VM tablets, touchscreens) aren't read.
+
+### Video panes
+
+Each feed in `videoPanes.feeds` is a phone running the xrcam camera app; its pane shows the phone's camera live (`@kirknock/node-openxr-video-source`: an encrypted WebSocket per phone, reconnecting, and H.264 decoded through the system's libavcodec in a worker per feed):
+
+```json
+"videoPanes": {
+  "decoder": "auto",
+  "feeds": [
+    { "id": "kitchen", "label": "Kitchen phone", "url": "ws://192.168.1.20:8787/xrcam", "key": "the-key-from-the-phones-settings",
+      "width": 1280, "height": 720, "fps": 30, "bitrateBps": 4000000 },
+    { "id": "desk", "url": "ws://192.168.1.21:8787/xrcam", "key": "the-other-phones-key-000000", "width": 1920, "height": 1080, "fps": 30,
+      "pose": { "position": [0.6, 1.45, 1.4], "rotation": [0, -0.1, 0, 0.995], "width": 0.8 } }
+  ]
+}
+```
+
+- `url` is the address on the phone's main screen, `key` the shared key from its settings (16 characters or more); `id` tells the feeds apart (unique), `label` is shown on the pane.
+- `width`, `height`, `fps` (default 1280×720 at 30) and `bitrateBps`, `profile`, `rotation` are what to ask the phone for; the nearest mode it offers is used. `paused: true` starts the stream paused; `decoder` overrides the section's for one feed.
+- A feed with a `pose` (world position, rotation as a quaternion, width in metres) is put there; the others go in a row 1.5 m in front of you on the first frame.
+- `configs/webgpu.json`, `configs/passthrough.json` and `config.example.json` carry the sample `kitchen` feed: set its `url` and `key` to your phone's, or empty `feeds` for no video panes.
+- The log names the feeds by id, never their keys. Without libavcodec (`libavcodec60` or similar) the app goes on without video panes; `npm run probe:decoder` shows which decoders open.
 
 ### Web pages
 
