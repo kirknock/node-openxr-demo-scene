@@ -2,28 +2,11 @@
 
 Plain browser-style Babylon.js WebXR app on Linux platform (OpenXR from Node.js) without a browser, with web pages shown on movable panes rendered by headless Chrome (a virtual keyboard, a table, a keyboard test page) and the PC's real keyboard and mouse driving them.
 
+See also for details [https://kirknock.github.io/](https://kirknock.github.io/)
+
 Tested on Linux Mint 22.3 - Cinnamon 64-bit, AMD Ryzen 9 3950X, RTX 4070 12GB VRAM.
 
 Works well in combination Monado OpenXR runtime + WayVR + WiVR.
-
-Compared with WebXR in the headset’s browser
-
-- You get a desktop GPU’s power. A Quest browser has a mobile chip’s power and heat limits. Here the scene renders on a Linux PC or server GPU and the headset only decodes video, so you can use much heavier scenes, PBR materials and higher resolution.
-- No browser sandbox. Node gives you the filesystem, native addons (koffi, @napi-rs/canvas, Dawn), local sockets, serial and USB devices, databases and child processes, without HTTPS, CORS or a permission prompt in the way.
-- You control the runtime and its version. The browser’s WebXR support changes when the headset updates its browser. Here you pin Node, Babylon, the OpenXR loader and Monado/WiVRn exactly (see the version pins in package.json), and that combination stays fixed.
-- The same code still runs in a browser. src/app/ imports only @babylonjs/*, @kirknock/node-openxr-babylonjs and, for the panes, @kirknock/node-openxr-headless. You can still show it as a normal WebXR page later; you just don’t depend on that.
-- You can debug and test it like a server program. You can attach the Node debugger in WebStorm, test headlessly on llvmpipe (welcome-scene-gl-smoke.ts), and read back pixels in CI without a headset. That’s much harder with WebXR running inside the headset’s browser.
-
-Compared with Unity or Unreal
-
-- It’s all TypeScript and npm. There’s no editor-specific project format or C#/C++ build pipeline, and no gigabytes of engine and editor to install. A web developer can work on it straight away, and changes take effect immediately with tsx rather than after a domain reload or shader rebuild.
-- No licence fees or revenue share. Babylon.js, OpenXR, Monado and WiVRn are open source, so seat counts, runtime fees and Unity or Unreal licence terms never come into it.
-- The whole thing is small and can run without a display. The packaged app is about 175 MB, with Node, dist/ and a trimmed node_modules. It can run as a systemd service on a headless Linux box or a cloud GPU instance and be updated over rsync (scripts/deploy.sh). Unity and Unreal Linux builds are much larger, and the editors are mainly built for Windows and macOS.
-- Every layer is open, and it uses OpenXR directly. You can read and patch every layer, from the OpenXR runtime (Monado) through the renderer bindings to Babylon. You also stay on the vendor-neutral OpenXR standard rather than a single vendor’s SDK or engine plugin.
-- It suits enterprise and connected uses. The scene runs as a Node process next to your backend, so live data, IoT feeds, digital twins, remote rendering for several headsets and central updates fit naturally. Nothing is installed on the headset except the streaming client.
-- The platform packages are the public `@kirknock/node-openxr-*` packages on npmjs.com (`-core`, `-webgl`, `-webgpu`, `-dawn`, `-babylonjs`); every dependency comes from npmjs.com.
-
-
 
 ## Install and run
 
@@ -154,7 +137,7 @@ npm run typecheck
 | `@kirknock/node-openxr-inputs-layouts` | the keyboard layout the app assumes, by XKB name (`us`, `de(nodeadkeys)`): `LayoutSwitcher` (`layout`, `subscribe`/`unsubscribe`, `notifyLayoutChanged` for the app to say the layout changed, which tells subscribers but never switches the desktop) and its switchers: `X11KeyboardSwitcher` (libX11 through koffi, a few readings a second), for Wayland `GnomeKeyboardSwitcher`, `KDEPlasmaKeyboardSwitcher`, `SwayKeyboardSwitcher`, `HyprlandKeyboardSwitcher` (each desktop's own tools, no polling), and `DummyKeyboardSwitcher` (watches nothing). Its own repository has their tests and the desktop's layout list `xkb-layouts.json`. The package's `createKeyboardSwitcher` makes the one the settings file's `inputs.keyboardSwitcher` names (falling back to the dummy), `main.ts` disposes it at the end; only `LayoutSwitcherSource` (the package's `hw-inputs/`) listens to it, reporting the layout and its changes as "state" events to `PaneHost`, which keeps it in `InputFocus.layout`, with or without the PC's input (`inputs.noInputs`). The virtual keyboard page's `sendLayout` reaches it through `notifyLayoutChanged`. The app, the panes and the pages don't get the switcher |
 | `src/web-server/server.ts` | Express server for the panes' pages: serves `dist/web` and answers other paths with `index.html`; started by `main.ts` on 127.0.0.1, port 5180 or, if that is taken, the next free one; the panes are given the address it actually got |
 | `src/web-server/client/` | the pages, Vite + React + Tailwind/shadcn: `/keyboard` (the package's keyboard page, `@kirknock/node-openxr-headless/web/keyboard.js`, built into this client: a full keyboard that sends keys through the `cdp_keyboard_channel` binding, drawn in the layout the app says is selected; under it a button for each layout offered — `inputs.layoutsToPreload` and `inputs.layoutDefault`, which the page asks the app for over the binding, then each layout the app reports — with the selected one pressed; a click asks for another), `/test` ("Test Keyboard": buttons that hide its pane for 3 s and close it, the last key event received, as text, and a text area to type into). Any page can close, hide or show its own pane through the `xr_pane` binding (the package's `web/pane-channel.js`: `closePane`, `hidePane`, `showPane`), `/table` (shadcn table demo); built into `dist/web` by `npm run build` |
-| `src/video-source/` | everything that uses `@kirknock/node-openxr-video-source` (0.1.1 from npm): the `videoPanes` section (`videoPaneConfig.ts`, the package's `VideoPaneConfig`) and `startVideoPanes` (`videoPanes.ts`: the package's `VideoPanePlugin`, one feed and one pane per configured phone, loaded only when there are feeds; `main.ts` starts it through `startApp`'s `onScene` and stops the feeds before the platform shuts down) |
+| `src/video-source/` | everything that uses `@kirknock/node-openxr-video-source` (0.3.9 from npm): the `videoPanes` section (`videoPaneConfig.ts`, the package's `VideoPaneConfig`) and `startVideoPanes` (`videoPanes.ts`: the package's `VideoPanePlugin`, one feed and one pane per configured phone, loaded only when there are feeds; `main.ts` starts it through `startApp`'s `onScene` and stops the feeds before the platform shuts down) |
 | `src/tools/probe-browser.ts` | `npm run probe:browser`: launches headless Chrome, opens a page and shuts down |
 | `assets/` | local assets, loaded by URL relative to the working directory: `DamagedHelmet.glb`, `fonts/DejaVuSans-Bold.ttf` (credits and licences in `assets/README.md`) |
 | `scripts/run.sh` | runs `dist/main.js` (or `src/main.ts`) with `XR_RUNTIME_JSON` set (Monado by default) |
