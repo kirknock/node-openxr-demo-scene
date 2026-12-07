@@ -60,7 +60,8 @@
     "mirror:prefetch": "node scripts/tool.mjs @kirknock/node-openxr-core/tools/mirror-prefetch.js",
     "probe:input": "node scripts/tool.mjs @kirknock/node-openxr-webgl/tools/probe-input.js",
     "probe:bindings": "node scripts/tool.mjs @kirknock/node-openxr-core/tools/probe-bindings.js",
-    "probe:browser": "node dist/tools/probe-browser.js"
+    "probe:browser": "node dist/tools/probe-browser.js",
+    "probe:decoder": "node scripts/tool.mjs @kirknock/node-openxr-video-source/video-source-node/probe-decoder.js"
   },
   "dependencies": {
     "@babylonjs/core": "9.33.2",
@@ -71,6 +72,7 @@
     "@kirknock/node-openxr-headless": "0.3.9",
     "@kirknock/node-openxr-inputs": "0.3.9",
     "@kirknock/node-openxr-inputs-layouts": "0.3.9",
+    "@kirknock/node-openxr-video-source": "0.1.1",
     "@kirknock/node-openxr-webgl": "0.3.9",
     "@kirknock/node-openxr-webgpu": "0.3.9",
     "@napi-rs/canvas": "1.0.11",

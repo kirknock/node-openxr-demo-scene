@@ -14,6 +14,8 @@
  *     unknown switcher or an invalid regular expression is an error
  *   - the "headlessBrowser" section: defaults (panes on, port 5180, 127.0.0.1, no webUrl), read with its
  *     defaults for what is left out; a bad port, an empty host or a webUrl that isn't http(s) is an error
+ *   - the "videoPanes" section (node-openxr-video-source's VideoPaneConfig): no feeds by default; feeds are read
+ *     with their defaults and round-trip; a short key, a url that isn't ws(s) or two feeds with one id is an error
  *   - the "env" section (XrEnv): saved and loaded back with every field, defaults are core's for an empty
  *     environment, "timing" is left out while undefined, a bad name, a number out of range or a wrong
  *     type (debug flags included) is an error
@@ -61,6 +63,7 @@ try {
   check(JSON.stringify(back) === '{"name":"my scene","frames":1800,"isFloorVisible":false,' +
     '"inputs":{"grabInputs":true,"noInputs":true,"ignoreDevices":["^WayVR (Keyboard|Mouse)$"],"keyboardSwitcher":"X11","layoutsToPreload":["us","gb"],"layoutDefault":"us"},' +
     '"headlessBrowser":{"isEnabled":true,"webPort":5180,"webHost":"127.0.0.1","webUrl":""},' +
+    '"videoPanes":{"decoder":"auto","vaapiDevice":"/dev/dri/renderD128","feeds":[]},' +
     '"env":{"profile":"auto","renderScale":1,"passthrough":false,"renderer":"webgl2","webgpuValidate":false,"premultipliedAlpha":true,"eyeHeight":1.6,"net":"auto","synthInput":false,"debug":{"input":false,"scene":false,"pixel":false,"gl":false,"glTraceAll":false}}}', `JSON fields: ${JSON.stringify(back)}`);
 
   // env: every field saved and loaded back.
@@ -121,6 +124,21 @@ try {
   throws(() => rejectUnknownOptions(["--renderer=webgpu"]), "unknown option --renderer=webgpu", "--renderer=");
   throws(() => rejectUnknownOptions(["extra"]), "unknown option extra", "a plain argument");
   check(Config.fromJSON({ renderer: "webgpu", grabInputs: true }).env.renderer === "webgl2", "old fields are ignored");
+  check(Config.fromJSON({}, "f.json").videoPanes.feeds.length === 0, "no video feeds by default");
+  const feed = { id: "desk", url: "ws://192.168.1.21:8787/xrcam", key: "the-other-phones-key-000000", pose: { position: [0.6, 1.45, 1.4], rotation: [0, -0.1, 0, 0.995], width: 0.8 } };
+  const withVideo = Config.fromJSON({ videoPanes: { decoder: "software", feeds: [feed] } }, "f.json");
+  const [desk] = withVideo.videoPanes.feeds;
+  check(
+    withVideo.videoPanes.decoder === "software" && withVideo.videoPanes.vaapiDevice === "/dev/dri/renderD128" && desk?.id === "desk" && desk.width === 1280 && desk.fps === 30,
+    "the videoPanes section is read, the rest kept",
+  );
+  check(
+    JSON.stringify(Config.fromJSON(JSON.parse(JSON.stringify(withVideo)), "f.json").videoPanes) === JSON.stringify(withVideo.videoPanes),
+    "video feeds round-trip through the file",
+  );
+  throws(() => Config.fromJSON({ videoPanes: { feeds: [{ ...feed, key: "short" }] } }, "f.json"), 'f.json: videoPanes.feeds[0]: "key" must be', "short feed key");
+  throws(() => Config.fromJSON({ videoPanes: { feeds: [{ ...feed, url: "http://x" }] } }, "f.json"), 'f.json: videoPanes.feeds[0]: "url" must be', "feed url not ws");
+  throws(() => Config.fromJSON({ videoPanes: { feeds: [feed, feed] } }, "f.json"), 'f.json: videoPanes.feeds: two feeds have the id "desk"', "two feeds with one id");
   const partial = Config.fromJSON({ isFloorVisible: false, somethingElse: 1 });
   check(!partial.isFloorVisible && partial.name === "node-openxr-demo-scene", "left-out field keeps its default, an unknown one is ignored");
   throws(() => Config.fromJSON({ isFloorVisible: 0 }, "f.json"), 'f.json: "isFloorVisible" must be a boolean', "wrong type (isFloorVisible)");

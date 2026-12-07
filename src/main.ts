@@ -9,7 +9,8 @@
  *   --config: the settings file (src/config/config.ts). It sets the frame count
  *     ("frames", 0 = until the session ends), the floor, the PC's keyboard and
  *     mouse and the keyboard switcher ("inputs"), the panes and their web server
- *     ("headlessBrowser"), the renderer ("env.renderer") and passthrough
+ *     ("headlessBrowser"), the phones' camera feeds shown as panes
+ *     ("videoPanes", src/video-source), the renderer ("env.renderer") and passthrough
  *     ("env.passthrough"); there are no options for them.
  *   "headlessBrowser": "webPort" / "webHost" are where the web server listens
  *     (default 127.0.0.1, port 5180 or, if taken, the next free one; the panes
@@ -25,6 +26,7 @@ import { logRunSummary } from "@kirknock/node-openxr-core/platform/node-xr.js";
 import { logger } from "@kirknock/node-openxr-core/log.js";
 import { createKeyboardSwitcher, LayoutSwitcherSource, openPhysicalInput } from "@kirknock/node-openxr-headless/hw-inputs/index.js";
 import { loadConfig, rejectUnknownOptions } from "./config/config.js";
+import { describeVideoPanes, startVideoPanes, type VideoPanes } from "./video-source/index.js";
 import { startWebServer, type WebServer } from "./web-server/server.js";
 
 const mainLog = logger("main");
@@ -45,6 +47,7 @@ async function main(): Promise<void> {
   mainLog.info(
     `inputs: noInputs=${inputsConfig.noInputs} grabInputs=${inputsConfig.grabInputs} ignoreDevices=${JSON.stringify(inputsConfig.ignoreDevices)} keyboardSwitcher=${inputsConfig.keyboardSwitcher}`,
   );
+  mainLog.info(`videoPanes: ${describeVideoPanes(config.videoPanes)}`);
   // A webUrl shows the pages of a server already running there; "" starts the app's own.
   const webServer: WebServer | null =
     panes && headlessBrowser.webUrl === "" ? await startWebServer({ port: headlessBrowser.webPort, host: headlessBrowser.webHost }) : null;
@@ -64,6 +67,8 @@ async function main(): Promise<void> {
 
   // The app is loaded only now: Babylon must see the platform's globals.
   const { startApp } = await import("./app/index.js");
+  // Started once the scene is there; stopped before the platform shuts down.
+  let videoPanes: Promise<VideoPanes | null> = Promise.resolve(null);
   const app = await startApp(platform.canvas, renderer, {
     isFloorVisible: config.isFloorVisible,
     webUrl,
@@ -73,10 +78,15 @@ async function main(): Promise<void> {
     keyboardLayout,
     // What every virtual keyboard page is told when it asks.
     keyboardSettings: { layoutsToPreload: inputsConfig.layoutsToPreload, layoutDefault: inputsConfig.layoutDefault },
+    onScene: (scene, xr) => {
+      videoPanes = startVideoPanes(scene, xr, config.videoPanes);
+    },
   });
 
   const stats = await platform.run(frames);
   logRunSummary(stats, app.controllers());
+  // Stops the feeds' workers and connections.
+  await (await videoPanes)?.dispose();
   // Releases a grab before anything else ends.
   await inputs?.close();
   keyboardLayout[Symbol.dispose]();

@@ -6,7 +6,7 @@
  * which drive a headless Chrome through Puppeteer, so need Node.js) and its
  * own files. Log with console.log("[channel] …").
  */
-import { Vector3 } from "@babylonjs/core";
+import { Vector3, type Scene, type WebXRDefaultExperience } from "@babylonjs/core";
 import { createEngine, type Canvas, type Renderer } from "@kirknock/node-openxr-babylonjs/create-engine.js";
 import { loadAsset } from "@kirknock/node-openxr-babylonjs/load-asset.js";
 import { setupXr, type AppXr } from "@kirknock/node-openxr-babylonjs/xr.js";
@@ -34,6 +34,8 @@ export interface AppOptions {
   keyboardLayout?: KeyboardLayoutSource;
   /** What the virtual keyboard page is told when it asks for its settings; without them it keeps its own. */
   keyboardSettings?: KeyboardSettings;
+  /** Called once the scene and XR are set up, before the first frame: for content the app doesn't know (the video panes). */
+  onScene?: (scene: Scene, xr: WebXRDefaultExperience) => void;
 }
 
 export async function startApp(canvas: Canvas, renderer: Renderer = "webgl2", options: AppOptions = {}): Promise<AppXr> {
@@ -42,6 +44,7 @@ export async function startApp(canvas: Canvas, renderer: Renderer = "webgl2", op
   floor.isVisible = options.isFloorVisible ?? true;
   const xr = await setupXr(scene, floor);
   warmUpNearInteraction(xr.xr);
+  options.onScene?.(scene, xr.xr);
   if (options.webUrl !== undefined) {
     startPaneDemo(scene, xr.xr, {
       webUrl: options.webUrl,
@@ -60,3 +63,4 @@ export async function startApp(canvas: Canvas, renderer: Renderer = "webgl2", op
   engine.runRenderLoop(() => scene.render());
   return xr;
 }
+

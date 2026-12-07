@@ -2,6 +2,41 @@
   "name": "node-openxr-demo-scene",
   "frames": 0,
   "isFloorVisible": true,
+  "inputs": {
+    "grabInputs": false,
+    "noInputs": false,
+    "ignoreDevices": [
+      "^WayVR (Keyboard|Mouse)$"
+    ],
+    "keyboardSwitcher": "dummy",
+    "layoutsToPreload": [
+      "us",
+      "gb"
+    ],
+    "layoutDefault": "us"
+  },
+  "headlessBrowser": {
+    "isEnabled": true,
+    "webPort": 5180,
+    "webHost": "127.0.0.1",
+    "webUrl": ""
+  },
+  "videoPanes": {
+    "decoder": "auto",
+    "vaapiDevice": "/dev/dri/renderD128",
+    "feeds": [
+      {
+        "id": "Keyboard",
+        "label": "Keyboard Portal",
+        "url": "ws://192.168.1.20:8787/xrcam",
+        "key": "the-key-from-the-phones-settings",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "bitrateBps": 4000000
+      }
+    ]
+  },
   "env": {
     "profile": "auto",
     "renderScale": 1,
@@ -19,24 +54,5 @@
       "gl": false,
       "glTraceAll": false
     }
-  },
-  "inputs": {
-    "grabInputs": false,
-    "noInputs": true,
-    "ignoreDevices": [
-      "^WayVR (Keyboard|Mouse)$"
-    ],
-    "keyboardSwitcher": "dummy",
-    "layoutsToPreload": [
-      "us",
-      "gb"
-    ],
-    "layoutDefault": "us"
-  },
-  "headlessBrowser": {
-    "isEnabled": true,
-    "webPort": 5180,
-    "webHost": "127.0.0.1",
-    "webUrl": ""
   }
 }

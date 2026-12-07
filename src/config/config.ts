@@ -2,7 +2,7 @@
  * The demo scene's settings, kept as a JSON file:
  *
  *   { "name": "node-openxr-demo-scene", "frames": 0, "isFloorVisible": true, "inputs": { ... }, "headlessBrowser": { ... },
- *     "env": { "renderer": "webgl2", ... } }
+ *     "videoPanes": { ... }, "env": { "renderer": "webgl2", ... } }
  *
  * Which file, first match wins:
  *   --config <file>  ->  NODE_OPENXR_APP_CONFIG  ->
@@ -14,7 +14,9 @@
  * is an error; a field the app doesn't know is ignored. The sections: "inputs" (the PC's keyboards and
  * mice) is @kirknock/node-openxr-headless's config/inputs-config.ts,
  * "headlessBrowser" (the panes and their web server) its
- * config/headless-browser-config.ts and "env" (node-openxr-core's XrEnv)
+ * config/headless-browser-config.ts, "videoPanes" (phones' camera feeds as
+ * panes) @kirknock/node-openxr-video-source's VideoPaneConfig
+ * (src/video-source/videoPaneConfig.ts) and "env" (node-openxr-core's XrEnv)
  * core's config/xr-env-config.ts.
  *
  * Nothing here keeps what it loaded: the entry point calls loadConfig() and
@@ -31,9 +33,10 @@ import type { ConfigJson } from "./config-json.js";
 import { XrEnvConfig } from "@kirknock/node-openxr-core/config/xr-env-config.js";
 import { HeadlessBrowserConfig } from "@kirknock/node-openxr-headless/config/headless-browser-config.js";
 import { InputsConfig } from "@kirknock/node-openxr-headless/config/inputs-config.js";
+import { VideoPaneConfig } from "../video-source/videoPaneConfig.js";
 
 /** The fields that are plain values (the sections have classes of their own). */
-type ScalarFields = Omit<ConfigJson, "inputs" | "headlessBrowser" | "env">;
+type ScalarFields = Omit<ConfigJson, "inputs" | "headlessBrowser" | "videoPanes" | "env">;
 
 /** The environment variable naming the config file. */
 export const CONFIG_ENV = "NODE_OPENXR_APP_CONFIG";
@@ -61,14 +64,16 @@ export class Config implements ConfigJson {
   isFloorVisible: boolean;
   inputs: InputsConfig;
   headlessBrowser: HeadlessBrowserConfig;
+  videoPanes: VideoPaneConfig;
   env: XrEnvConfig;
 
-  constructor(fields: Partial<ScalarFields> & { inputs?: InputsConfig; headlessBrowser?: HeadlessBrowserConfig; env?: XrEnvConfig } = {}) {
+  constructor(fields: Partial<ScalarFields> & { inputs?: InputsConfig; headlessBrowser?: HeadlessBrowserConfig; videoPanes?: VideoPaneConfig; env?: XrEnvConfig } = {}) {
     this.name = fields.name ?? DEFAULTS.name;
     this.frames = fields.frames ?? DEFAULTS.frames;
     this.isFloorVisible = fields.isFloorVisible ?? DEFAULTS.isFloorVisible;
     this.inputs = fields.inputs ?? new InputsConfig();
     this.headlessBrowser = fields.headlessBrowser ?? new HeadlessBrowserConfig();
+    this.videoPanes = fields.videoPanes ?? new VideoPaneConfig();
     this.env = fields.env ?? new XrEnvConfig();
   }
 
@@ -83,6 +88,7 @@ export class Config implements ConfigJson {
       inputs: json.inputs === undefined ? undefined : InputsConfig.fromJSON(json.inputs, `${source}: inputs`),
       headlessBrowser:
         json.headlessBrowser === undefined ? undefined : HeadlessBrowserConfig.fromJSON(json.headlessBrowser, `${source}: headlessBrowser`),
+      videoPanes: json.videoPanes === undefined ? undefined : VideoPaneConfig.fromJSON(json.videoPanes, `${source}: videoPanes`),
       env: json.env === undefined ? undefined : XrEnvConfig.fromJSON(json.env, `${source}: env`),
     });
   }
@@ -106,6 +112,7 @@ export class Config implements ConfigJson {
       isFloorVisible: this.isFloorVisible,
       inputs: this.inputs.toJSON(),
       headlessBrowser: this.headlessBrowser.toJSON(),
+      videoPanes: this.videoPanes.toJSON(),
       env: this.env.toJSON(),
     };
   }

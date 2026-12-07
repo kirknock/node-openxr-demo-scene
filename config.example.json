@@ -21,6 +21,22 @@
     "webHost": "127.0.0.1",
     "webUrl": ""
   },
+  "videoPanes": {
+    "decoder": "auto",
+    "vaapiDevice": "/dev/dri/renderD128",
+    "feeds": [
+      {
+        "id": "Keyboard",
+        "label": "Keyboard portal",
+        "url": "ws://192.168.1.20:8787/xrcam",
+        "key": "the-key-from-the-phones-settings",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "bitrateBps": 4000000
+      }
+    ]
+  },
   "env": {
     "profile": "auto",
     "renderScale": 1,

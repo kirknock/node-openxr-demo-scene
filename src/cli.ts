@@ -7,7 +7,7 @@
  *
  * The frame count, the renderer, passthrough, the PC's keyboard and mouse and
  * the panes are set in the config file ("frames", "env.renderer",
- * "env.passthrough", "inputs", "headlessBrowser"), not by options.
+ * "env.passthrough", "inputs", "headlessBrowser", "videoPanes"), not by options.
  *
  * The config file (config/config.ts) is loaded first, before the runtime is
  * picked; a relative --config path is relative to where the command is run.
@@ -54,7 +54,9 @@ quits), "keyboardSwitcher" (X11 | gnome | kdeplasma | sway | hyprland | dummy), 
 "headlessBrowser": "isEnabled" (false: no web server, headless browser or panes),
 "webPort" (default 5180; if taken, the next free one), "webHost" (default
 127.0.0.1; 0.0.0.0 for other devices), "webUrl" (show the pages of a server
-already running there, e.g. npm run web:dev: http://localhost:5173).
+already running there, e.g. npm run web:dev: http://localhost:5173), and
+"videoPanes": "decoder" (auto | vaapi | nvdec | software), "vaapiDevice" and
+"feeds" (phones running xrcam, one pane each; none: no video panes).
 The OpenXR runtime is the manifest in XR_RUNTIME_JSON, else the system's active
 runtime, else Monado.
 `;
