@@ -1,6 +1,6 @@
 {
   "name": "@kirknock/node-openxr-demo-scene",
-  "version": "0.3.9",
+  "version": "0.3.10",
   "type": "module",
   "description": "Babylon.js WebXR demo scene on OpenXR from Node.js (Linux, no browser): run it on Monado or WiVRn and stream to a VR headset, with web pages shown as headless browser panes.",
   "license": "MIT",
